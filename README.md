@@ -1,33 +1,32 @@
 # somebash
 
-> Personal collection of useful scripts - Bash / Python / JavaScript
+Personal collection of useful scripts - Bash / Python / JavaScript
 
 ## Project Structure
 
 ```
 somebash/
-├── mac/                # macOS system initialization setup
-├── media/              # Audio & video processing tools
-├── scraper/            # Data scraping scripts
-└── file-utils/         # File processing utilities
+├── mac/                    # macOS setup
+├── media/                  # Audio/video tools
+├── scraper/                # Scraping scripts
+├── file-utils/             # File utilities
+├── podcast-summarizer/     # AI summarization tool
+├── python.md               # Python quick reference
+├── whisper.md              # Whisper deployment guide
+├── ytdlp.md                # yt-dlp guide
+└── .gitignore              # Git ignore rules
 ```
 
 ---
 
-## mac/ - macOS System Initialization
-
-Complete configuration solution for macOS fresh installation or system reset.
+## mac/ - macOS Setup
 
 | File | Description |
 |------|------|
-| `init.sh` | Interactive one-click initialization script |
-| `macos-setup-guide.md` | Detailed setup guide documentation |
+| `init.sh` | Interactive one-click initialization |
+| `macos-setup-guide.md` | Detailed setup guide |
 | `Brewfile` | Homebrew package manifest |
-| `brew-formulae.txt` | List of brew formulae |
-| `brew-taps.txt` | List of brew taps |
-| `vscode-extensions.txt` | List of VSCode extensions |
-
-**Usage:**
+| `vscode-extensions.txt` | VSCode extensions list |
 
 ```bash
 cd mac
@@ -37,15 +36,13 @@ chmod +x init.sh
 
 ---
 
-## media/ - Audio & Video Processing Tools
+## media/ - Media Processing
 
 | File | Description |
 |------|------|
 | `batch-fix-metadata.sh` | Batch fix video metadata (FFmpeg) |
-| `merge-video-guide.md` | Video merge & compression command guide |
-| `xiaoyuzhou-downloader.js` | Xiaoyuzhou podcast audio downloader (Tampermonkey) |
-
-**Video metadata fix:**
+| `merge-video-guide.md` | Video merge & compression commands |
+| `xiaoyuzhou-downloader.js` | Xiaoyuzhou podcast downloader (Tampermonkey) |
 
 ```bash
 cd media
@@ -53,18 +50,14 @@ chmod +x batch-fix-metadata.sh
 ./batch-fix-metadata.sh
 ```
 
-**Xiaoyuzhou downloader:** Install `xiaoyuzhou-downloader.js` script in Tampermonkey.
-
 ---
 
-## scraper/ - Data Scraping Scripts
+## scraper/ - Data Scraping
 
 | File | Description |
 |------|------|
-| `zhipin-job-scraper.py` | Boss Zhipin job posting scraper |
-| `json-writer.py` | JSON file writing utility |
-
-**Usage:**
+| `zhipin-job-scraper.py` | Boss Zhipin job scraper |
+| `json-writer.py` | JSON writer utility |
 
 ```bash
 cd scraper
@@ -73,13 +66,11 @@ python zhipin-job-scraper.py
 
 ---
 
-## file-utils/ - File Processing Utilities
+## file-utils/ - File Utilities
 
 | File | Description |
 |------|------|
 | `batch-rename-ext.sh` | Batch rename file extensions |
-
-**Usage:**
 
 ```bash
 cd file-utils
@@ -87,19 +78,45 @@ chmod +x batch-rename-ext.sh
 
 # Rename all files in current directory to .png
 ./batch-rename-ext.sh png
-
-# Rename to .jpg
-./batch-rename-ext.sh jpg
 ```
+
+---
+
+## podcast-summarizer/ - AI Summarization
+
+Podcast and video summarization using Whisper + Claude API.
+
+| File | Description |
+|------|------|
+| `smart_podcast.py` | CLI entry point |
+| `summarizer/` | Python package |
+
+**Features:**
+- 4 input modes: URL, local file, stdin pipe, inline text
+- 3-stage pipeline: Download → Transcribe → Summarize
+- Auto language detection
+
+**Dependencies:**
+- yt-dlp, FFmpeg, Whisper, ANTHROPIC_API_KEY
+
+---
+
+## Documentation
+
+| File | Description |
+|------|------|
+| `python.md` | Python environment quick reference |
+| `whisper.md` | Whisper local deployment guide |
+| `ytdlp.md` | yt-dlp subtitle & audio extraction |
 
 ---
 
 ## Dependencies
 
-- **Shell scripts**: Bash / Zsh
-- **Python scripts**: Python 3.x, requests
-- **Video processing**: FFmpeg
-- **Browser scripts**: Tampermonkey
+- **Shell**: Bash / Zsh
+- **Python**: Python 3.x, requests
+- **Video**: FFmpeg
+- **Browser**: Tampermonkey
 
 ## License
 

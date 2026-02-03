@@ -14,6 +14,61 @@ PURPLE='\033[0;35m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
+# ==================== Script Overview ====================
+# This script is designed for macOS system initialization. It automates the installation of essential tools,
+# configuration of system settings, and setup of development environments. Below is a detailed breakdown:
+#
+# 1. **Prerequisites**
+#    - Checks network connectivity.
+#    - Installs Homebrew (if not already installed).
+#
+# 2. **System Settings**
+#    - Mouse: Adjusts movement and scroll speed.
+#    - Keyboard: Optimizes key repeat rate and initial delay.
+#    - Finder: Shows hidden files, disables .DS_Store generation.
+#    - Dock: Hides recent applications.
+#    - Menu Bar: Adjusts spacing and padding.
+#    - Spotlight: Optionally disables indexing to save resources.
+#
+# 3. **Software Installation**
+#    - Terminal Tools (via Homebrew Formulae):
+#      - `fnm`: Node.js version manager.
+#      - `git`: Version control system.
+#      - `pnpm`: Fast, disk-efficient package manager.
+#      - `mole`: Terminal tool for managing SSH tunnels.
+#      - `tree`: Directory structure visualization.
+#      - `yt-dlp`: YouTube video downloader.
+#      - `ffmpeg`: Multimedia framework for video/audio processing.
+#    - GUI Applications (via Homebrew Casks):
+#      - `google-chrome`: Web browser.
+#      - `visual-studio-code`: Code editor.
+#      - `iterm2`: Terminal emulator.
+#      - `orbstack`: Docker alternative for macOS.
+#      - `maccy`: Clipboard manager.
+#      - `keka`: File archiver.
+#      - `squirrel-app`: Configures Rime input method with custom settings. See [Rime Configuration Guide](https://simgv.com/2022/01/06/rime/).
+#      - `cc-switch`: Quick network proxy switcher.
+#      - `localsend`: File sharing app.
+#    - Manual Installation:
+#      - `WeChat`, `Qoder`, `RunCat`, `Lemon Cleaner`, `ClashVerge`, `MiaoYan`, `Vivo 办公套件`.
+#
+# 4. **Development Environment**
+#    - Configures `fnm` for Node.js management.
+#    - Sets up Git user information.
+#    - Generates and configures SSH keys for GitHub.
+#
+# Usage:
+# ```bash
+# chmod +x init.sh
+# ./init.sh
+# ```
+# Follow the interactive prompts to complete the setup.
+#
+# Notes:
+# - Some settings require a system restart to take effect.
+# - Ensure you have administrator privileges for certain operations.
+# ==========================================================
+
 # ==================== Utility Functions ====================
 print_header() {
     echo ""
@@ -211,7 +266,7 @@ configure_spotlight() {
 install_formulae() {
     print_header "Installing Brew Formulae (Terminal Tools)"
     
-    local formulae=("fnm" "git" "pnpm" "tw93/tap/mole" "tree")
+    local formulae=("fnm" "git" "pnpm" "tw93/tap/mole" "tree" "mole" "yt-dlp" "ffmpeg")
     
     print_info "The following terminal tools will be installed:"
     for pkg in "${formulae[@]}"; do
@@ -233,7 +288,7 @@ install_formulae() {
 install_casks() {
     print_header "Installing Brew Casks (GUI Applications)"
     
-    local casks=("google-chrome" "visual-studio-code" "iterm2" "orbstack" "maccy" "keka" "squirrel-app")
+    local casks=("google-chrome" "visual-studio-code" "iterm2" "orbstack" "maccy" "keka" "squirrel-app" "cc-switch" "localsend")
     
     print_info "The following GUI applications will be installed:"
     for app in "${casks[@]}"; do
@@ -261,6 +316,7 @@ show_manual_apps() {
     echo "  - RunCat"
     echo "  - Lemon Cleaner"
     echo "  - ClashVerge (Proxy tool)"
+    echo "  - MiaoYan (Markdown editor)"
     
     press_enter
 }
