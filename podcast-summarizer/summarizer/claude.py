@@ -9,7 +9,7 @@ import json
 import urllib.request
 
 
-def call_claude(prompt: str, max_tokens: int = 4096) -> str:
+def call_claude(prompt: str, max_tokens: int = 320000) -> str:
     """使用标准库调用 Claude API（零依赖）"""
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")
@@ -21,11 +21,10 @@ def call_claude(prompt: str, max_tokens: int = 4096) -> str:
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}",
-        "anthropic-version": "2023-06-01"
     }
 
     data = {
-        "model": "LongCat-Flash-Chat",
+        "model": "LongCat-Flash-Lite",
         "max_tokens": max_tokens,
         "messages": [{"role": "user", "content": prompt}]
     }
