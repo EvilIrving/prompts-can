@@ -108,7 +108,8 @@ def main():
 
             lang_hint = f"（语言: {args.language}）" if args.language else "（自动检测语言）"
             print(f"📝 [2/3] faster-whisper 转录{lang_hint}...")
-            transcript_path = transcribe(str(media_path), language=args.language)
+            transcript_path = transcribe(
+                str(media_path), language=args.language)
             print(f"   ✅ {transcript_path}\n")
 
             print("🤖 [3/3] AI 智能分析...")
@@ -154,7 +155,8 @@ def main():
 
                 lang_hint = f"（语言: {args.language}）" if args.language else "（自动检测语言）"
                 print(f"📝 [1/2] faster-whisper 转录{lang_hint}...")
-                transcript_path = transcribe(str(file_path), language=args.language)
+                transcript_path = transcribe(
+                    str(file_path), language=args.language)
                 print(f"   ✅ {transcript_path}\n")
 
                 print("🤖 [2/2] AI 智能分析...")

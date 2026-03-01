@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 
-def call_claude(prompt: str, max_tokens: int = 4096) -> str:
+def call_claude(prompt: str, max_tokens: int = 320000) -> str:
     """使用标准库调用 Claude API（零依赖）"""
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")
@@ -75,11 +75,10 @@ def analyze(transcript_path: str) -> Path:
 - 内容特点：（观点密集/故事性强/信息琐碎/技术干货/...）
 
 ## 处理策略
-（一句话说明为什么选择这个策略）
+（一句话说明为什么选择这个策略，根据内容特点决定：是逐段翻译、提炼观点、结构化笔记、还是其他方式））
 
 <prompt>
-（用于处理全文的具体指令，要求输出中文。
-  根据内容特点决定：是逐段翻译、提炼观点、结构化笔记、还是其他方式）
+（用于处理全文的具体指令，要求输出中文。长度大约 300字上下。
 </prompt>
 """
 
