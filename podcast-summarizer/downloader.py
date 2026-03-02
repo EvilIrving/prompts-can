@@ -17,6 +17,18 @@ def download_audio(url: str, output_dir: str = "./downloads") -> Path:
     """
     Path(output_dir).mkdir(exist_ok=True)
 
+    # 先获取文件名
+    cmd_info = [
+        "yt-dlp",
+        "--restrict-filenames",
+        "-o", f"{output_dir}/%(title)s.%(ext)s",
+        "--get-filename",
+        url
+    ]
+    result = subprocess.run(cmd_info, capture_output=True, text=True, check=True)
+    audio_filename = result.stdout.strip()
+
+    # 下载（显示进度）
     cmd = [
         "yt-dlp",
         "-x", "--audio-format", "mp3",
@@ -25,10 +37,8 @@ def download_audio(url: str, output_dir: str = "./downloads") -> Path:
         "--progress",
         "--newline",
         "-o", f"{output_dir}/%(title)s.%(ext)s",
-        "--print", "after_move:filepath",
         url
     ]
+    subprocess.run(cmd, check=True)
 
-    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    audio_path = result.stdout.strip().split('\n')[-1]
-    return Path(audio_path)
+    return Path(audio_filename)

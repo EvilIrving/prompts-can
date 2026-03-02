@@ -6,14 +6,6 @@ from pathlib import Path
 def transcribe(media_path: str, language: str = None, model_size: str = "medium") -> Path:
     """
     使用 faster-whisper 转录音频/视频
-
-    Args:
-        media_path: 媒体文件路径
-        language: 音频语言代码（如 "en", "zh", "ja"），None 表示自动检测
-        model_size: 模型大小（tiny/base/small/medium/large-v3）
-
-    Returns:
-        转录文本文件路径
     """
     from faster_whisper import WhisperModel
 
