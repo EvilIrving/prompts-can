@@ -45,7 +45,8 @@ echo -e "${GREEN}[✓]${NC} 虚拟环境 .venv/"
 echo "安装 Python 依赖..."
 "$VENV_DIR/bin/pip" install --upgrade pip -q
 "$VENV_DIR/bin/pip" install faster-whisper -q
-echo -e "${GREEN}[✓]${NC} faster-whisper 安装完成"
+"$VENV_DIR/bin/pip" install feedparser -q
+echo -e "${GREEN}[✓]${NC} faster-whisper, feedparser 安装完成"
 
 # 4. 提示 API KEY
 echo ""
@@ -66,5 +67,7 @@ echo ""
 echo "使用方式："
 echo "  cd $SCRIPT_DIR"
 echo "  .venv/bin/python smart_podcast.py -c        # 检查环境"
-echo "  .venv/bin/python smart_podcast.py -u <URL>  # 处理 URL"
+echo "  .venv/bin/python smart_podcast.py --list    # 查看订阅"
+echo "  .venv/bin/python smart_podcast.py --add \"名称\" \"RSS_URL\"  # 添加订阅"
+echo "  .venv/bin/python smart_podcast.py --download-all  # 下载全部"
 echo ""
