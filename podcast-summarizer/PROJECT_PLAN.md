@@ -3,21 +3,24 @@
 ## 一、技术栈选型
 
 ### 后端
+
 - **框架**: FastAPI (现代、快速、自动生成 API 文档)
 - **数据库**: SQLite (轻量)
 - **ORM**: SQLAlchemy 2.0 (异步支持)
 - **任务队列**: Celery + Redis (后台任务处理)
-- **调度器**: APScheduler (定时任务管理)
 
 ### 前端
-- **框架**: Vue 3 + Vite (轻量、快速)
-- **UI 组件库**: Element Plus / Ant Design Vue
-- **状态管理**: Pinia
+
+- **框架**: React 18 + Vite
+- **UI 框架**: Tailwind CSS
+- **状态管理**: Zustand (轻量简洁)
 - **HTTP 客户端**: Axios
+- **路由**: TanStack Router（也可通过状态控制实现单视图）
 
 ### 部署
+
 - **容器化**: Docker + Docker Compose
-- **进程管理**: Gunicorn + Uvicorn
+- **服务运行**: Uvicorn
 
 ---
 
@@ -50,34 +53,34 @@ podcast-summarizer/
 │   │   │   ├── rss_service.py   # RSS 解析服务
 │   │   │   ├── download_service.py
 │   │   │   ├── transcription_service.py
-│   │   │   ├── summarization_service.py
-│   │   │   └── scheduler.py     # 定时任务调度
+│   │   │   └── summarization_service.py
 │   │   ├── workers/             # Celery 任务
 │   │   │   ├── __init__.py
 │   │   │   └── processor.py     # 音频处理任务
 │   │   └── utils/               # 工具函数
 │   ├── tests/                   # 测试
-│   ├── alembic/                 # 数据库迁移
 │   ├── requirements.txt
 │   └── Dockerfile
 │
 ├── frontend/                     # 前端代码
 │   ├── src/
-│   │   ├── main.js
-│   │   ├── App.vue
-│   │   ├── router/              # 路由
-│   │   ├── stores/              # Pinia 状态
-│   │   ├── views/               # 页面
-│   │   │   ├── Dashboard.vue    # 仪表盘
-│   │   │   ├── Subscriptions.vue# 订阅管理
-│   │   │   ├── Tasks.vue        # 任务列表
-│   │   │   ├── NewTask.vue      # 新建任务
-│   │   │   └── Settings.vue     # 设置
-│   │   ├── components/          # 组件
-│   │   └── api/                 # API 调用封装
+│   │   ├── main.jsx
+│   │   ├── App.jsx
+│   │   ├── router/              # TanStack Router 路由配置
+│   │   ├── store/               # Zustand 状态管理
+│   │   ├── pages/               # 页面组件
+│   │   │   ├── Dashboard.jsx    # 仪表盘
+│   │   │   ├── Subscriptions.jsx# 订阅管理
+│   │   │   ├── Tasks.jsx        # 任务列表
+│   │   │   ├── NewTask.jsx      # 新建任务
+│   │   │   └── Settings.jsx     # 设置
+│   │   ├── components/          # 可复用组件
+│   │   ├── api/                 # API 调用封装
+│   │   └── index.css            # Tailwind CSS
 │   ├── public/
 │   ├── package.json
 │   ├── vite.config.js
+│   ├── tailwind.config.js
 │   └── Dockerfile
 │
 ├── downloads/                    # 下载文件存储
@@ -92,43 +95,41 @@ podcast-summarizer/
 ## 三、功能模块规划
 
 ### 1. Dashboard 仪表盘
+
 - 统计信息（总订阅数、待处理任务、已完成任务）
 - 最近任务列表
-- 系统状态（磁盘空间、API 配额）
 
 ### 2. 订阅管理
+
 - ✅ 添加 RSS 订阅（名称、URL、启用状态）
 - ✅ 编辑/删除订阅
-- ✅ 查看订阅详情（最新 N 期）
-- ✅ 批量导入/导出 OPML
-- ✅ 手动刷新订阅
+- ✅ 查看更新目录（最新 N 期列表，仅展示）
+- ❌ 不需要：批量导入导出 OPML、订阅详情页面
 
 ### 3. 任务管理
+
 - **新建任务**：
   - URL 下载（YouTube、播客直链等）
   - 本地文件上传
   - 从订阅选择特定期数
+  - 所有下载/转写仅通过手动触发，避免不想看的节目被自动拉取
 - **任务队列**：
   - 查看排队中/进行中/已完成/失败任务
   - 取消任务、重试失败任务
   - 批量操作
+  - GPU 转写任务支持配置并发数，避免显存不足；Celery worker 节点可以通过配置复制数量
 - **任务详情**：
-  - 转写文本查看/编辑
-  - AI 总结结果
+  - 转写文本/AI 总结可在 Web 页面预览（只读，不能编辑）
   - 下载音频/文本
+  - **关键**: 在 AI 分析前可以编辑 Prompt（基于 summarizer.py 的分析 prompt）
+ - **错误治理**：明确捕捉 yt-dlp 下载失败、Whisper 转写失败（模型加载/内存）、Claude API 超时/用尽、RSS 解析失败等情况，并在任务中记录失败原因和建议动作
 
-### 4. 定时任务配置
-- 为每个订阅设置自动下载频率
-  - 每天/每周/每月
-  - 自定义 Cron 表达式
-- 启用/禁用定时任务
-- 立即执行一次
+### 4. 系统设置
 
-### 5. 系统设置
-- API Key 配置（Anthropic、OpenAI 等）
+- API Key 配置（Anthropic、LongCat 等）
 - 下载路径配置
 - 语言偏好设置
-- 清理策略（自动删除旧文件）
+- 清理策略（只保留最终的总结 `*.md`，其他中间文件完成后清理）
 
 ---
 
@@ -160,12 +161,6 @@ GET    /api/tasks/{id}/summary     # 获取总结
 POST   /api/downloads/url          # 从 URL 下载
 POST   /api/downloads/upload       # 上传本地文件
 
-# 定时任务
-GET    /api/schedules              # 获取所有定时任务
-POST   /api/schedules              # 创建定时任务
-PUT    /api/schedules/{id}         # 更新定时任务
-DELETE /api/schedules/{id}         # 删除定时任务
-
 # 系统设置
 GET    /api/settings               # 获取设置
 PUT    /api/settings               # 更新设置
@@ -179,6 +174,7 @@ GET    /api/stats                  # 获取统计信息
 ### 表结构
 
 #### subscriptions (订阅表)
+
 ```sql
 - id: Integer (PK)
 - name: String
@@ -190,6 +186,7 @@ GET    /api/stats                  # 获取统计信息
 ```
 
 #### tasks (任务表)
+
 ```sql
 - id: Integer (PK)
 - title: String
@@ -207,17 +204,8 @@ GET    /api/stats                  # 获取统计信息
 - completed_at: DateTime (nullable)
 ```
 
-#### schedules (定时任务表)
-```sql
-- id: Integer (PK)
-- subscription_id: Integer (FK)
-- cron_expression: String
-- enabled: Boolean
-- last_run: DateTime (nullable)
-- next_run: DateTime (nullable)
-```
-
 #### settings (配置表)
+
 ```sql
 - key: String (PK)
 - value: Text
@@ -228,82 +216,142 @@ GET    /api/stats                  # 获取统计信息
 
 ## 六、实施步骤
 
-### 阶段一：后端基础 (预计 2-3 天)
-1. ✅ 搭建 FastAPI 项目骨架
-2. ✅ 配置数据库和 ORM
-3. ✅ 实现订阅管理 CRUD API
-4. ✅ 集成现有下载/转写/总结逻辑
-5. ✅ 实现任务队列（Celery）
+### 阶段一：后端基础
 
-### 阶段二：前端基础 (预计 2-3 天)
-1. ✅ 搭建 Vue 3 项目
-2. ✅ 实现路由和布局
-3. ✅ 订阅管理页面
-4. ✅ 任务列表和详情页
-5. ✅ API 调用封装
+1. - 搭建 FastAPI 项目骨架，创建基础目录结构
+2. - 配置 SQLite 数据库 + SQLAlchemy ORM，编写数据模型
+3. - 实现订阅管理 CRUD API（增删改查）
+4. - 集成现有下载/转写/总结逻辑到 Service 层
+5. - 实现 Celery 任务队列，创建后台处理任务
+6. - 编写单元测试（pytest），覆盖核心 API
 
-### 阶段三：高级功能 (预计 2-3 天)
-1. ✅ 定时任务调度器
-2. ✅ 文件上传功能
-3. ✅ 实时任务进度（WebSocket）
-4. ✅ 日志查看器
-5. ✅ 批量操作
+### 阶段二：前端基础
 
-### 阶段四：优化与部署 (预计 1-2 天)
-1. ✅ Docker 容器化
-2. ✅ 性能优化
-3. ✅ 错误处理和日志
-4. ✅ 测试用例
-5. ✅ 部署文档
+1. - 搭建 React 18 + Vite + Tailwind CSS 项目
+2. - 配置 TanStack Router + Zustand 状态管理
+3. - Dashboard 仪表盘页面（统计卡片 + 任务列表）
+4. - 订阅管理页面（列表 + 表单 + 操作）
+5. - API 调用封装（axios + 自定义 hooks）
+6. - 前端自测，修复 UI bug
 
----
+### 阶段三：核心功能
 
-## 七、关键特性
+1. - 任务管理页面（列表 + 状态展示 + 操作）
+2. - 新建任务页面（URL 输入 + 文件上传 + 订阅选择）
+3. - Prompt 编辑功能（在 AI 分析前介入，基于 summarizer.py）
+4. - 配置转写并发与错误治理（GPU 显存限制、yt-dlp/Whisper/Claude/RSS 异常的检测与提示）
+5. - 任务状态通过 WebSocket/SSE 实时推送，避免长时间轮询
+6. - 端到端测试，确保流程通畅
 
-### 🔥 实时任务进度
-- WebSocket 推送任务状态
-- 前端实时更新进度条
+### 阶段四：部署策略
 
-### 🔥 断点续传
-- 失败任务可从中断点恢复
-- 避免重复处理
-
-### 🔥 并发控制
-- 限制同时处理的任务数
-- 避免资源耗尽
-
-### 🔥 通知系统
-- 任务完成时邮件/浏览器通知
-- 可配置通知规则
+1. - 本地环境运行（Uvicorn + Celery worker + 简易 logging），保证第一阶段可不借助容器独立调试
+2. - 容器化与 Compose（Dockerfile + docker-compose.yml），将后端、前端、Redis、worker 一起部署
+3. - 完善测试用例（后端 + 前端）
+4. - 编写部署/上线说明
+5. - 整体联调，修复最后 bug
 
 ---
 
-## 八、时间估算
+## 七、简化特性（去繁就简）
 
-**总计：7-11 个工作日**
+### ✅ 必要功能
 
-- MVP 版本（核心功能）：5 天
-- 完整功能版：8-10 天
-- 优化和测试：2-3 天
+- **异步任务队列**: Celery + Redis，支持并发任务和可调节的转写并发数，保护 GPU 显存
+- **Prompt 编辑**: AI 分析前可干预，定制化输出
+- **实时状态推送**: WebSocket/SSE 持续通知任务进度，避免抢占性轮询
+- **清理策略**: 仅保留最终总结 `*.md`，中间生成的音频/文本/临时文件完成即清理
+
+### ❌ 不需要
+
+- ~~进程管理 Gunicorn~~: Uvicorn 单进程足够
+- ~~系统状态监控~~: 不显示磁盘/API 配额
+- ~~自动定时下载~~: 只在手动发起任务后才下载内容
+- ~~简单轮询~~: 通过实时推送替代
+- ~~复杂通知系统~~: 不需要邮件/浏览器通知
+- ~~断点续传~~: 失败重试即可
 
 ---
 
-## 九、下一步行动
+## 八、下一步行动
 
-1. 创建后端骨架 - FastAPI 项目结构
-2. 数据库设计 - 模型和迁移
-3. 核心 API - 订阅管理和任务处理
-4. 前端界面 - 基础布局和页面
+1. **立即开始**: 创建后端 FastAPI 骨架（requirements.txt, app/main.py）
+2. **第 2 步**: 数据库模型设计（models/task.py, models/subscription.py）
+3. **第 3 步**: 核心 API 实现（/api/subscriptions, /api/tasks）
+4. **第 4 步**: React 前端搭建（pnpm create vite@latest frontend -- --template react）
+5. **第 5 步**: 前后端联调，跑通 MVP 流程
 
 ---
 
-## 十、当前代码保留
+## 十、测试策略
+
+### 后端测试（pytest）
+
+```bash
+# 运行所有测试
+pytest backend/tests/
+
+# 带覆盖率报告
+pytest --cov=app backend/tests/
+```
+
+**测试覆盖**:
+
+- API 端点测试（使用 TestClient）
+- Service 层业务逻辑测试
+- Celery 任务测试（mock 外部依赖）
+- 数据库操作测试（SQLite 内存模式）
+
+### 前端测试（Vitest + React Testing Library）
+
+```bash
+# 运行测试
+pnpm test
+
+# 端到端测试（可选）
+pnpm test:e2e
+```
+
+**测试覆盖**:
+
+- 组件渲染测试
+- 用户交互测试（点击、表单提交）
+- API 调用 mock 测试
+- 路由跳转测试
+
+### 自测清单
+
+- [ ] 添加订阅成功，列表实时更新
+- [ ] 删除订阅后，相关任务不受影响
+- [ ] URL 下载任务从创建到完成状态流转正确
+- [ ] Prompt 编辑后，AI 总结使用新 prompt
+- [ ] 任务状态通过 WebSocket/SSE 实时更新
+- [ ] Docker 部署后，所有功能正常
+
+---
+
+## 十一、当前代码保留与重构
 
 现有的 Python 脚本代码将作为后端服务的核心处理逻辑：
-- `downloader.py` → 集成到 DownloadService
-- `transcriber.py` → 集成到 TranscriptionService
-- `summarizer.py` → 集成到 SummarizationService
-- `subscriptions.py` → 重构为数据库模型
-- `rss_parser.py` → 集成到 RssService
+
+### 直接集成
+
+- `downloader.py` → `backend/app/services/download_service.py`
+- `transcriber.py` → `backend/app/services/transcription_service.py`
+- `summarizer.py` → `backend/app/services/summarization_service.py`
+- `rss_parser.py` → `backend/app/services/rss_service.py`
+
+### 重构为数据库模型
+
+- `subscriptions.py` → `backend/app/models/subscription.py` + CRUD operations
+
+### 保持不变
+
+- `smart_podcast.py` → 可作为 CLI 工具独立使用
+- `env_check.py` → 保留用于环境检测
+
+### 数据迁移策略
+
+当前仍使用 `subscriptions.json` 存储数据，迁移到 SQLite 的动作会在 Web 阶段由后端 API 写入新模型时一步完成，不打乱现有脚本使用。
 
 所有现有功能都将被保留并增强，以支持 Web 界面和 API 访问。
