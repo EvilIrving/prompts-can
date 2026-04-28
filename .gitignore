@@ -1,41 +1,11 @@
-# mac
+# 系统杂文件
 .DS_Store
-.AppleDouble
-.LSOverride
+Thumbs.db
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-venv/
-.venv/
-env/
-.env
-*.egg-info/
-dist/
-build/
-
-# Node.js
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# IDE / Editor
-.vscode/
-.idea/
+# 编辑器临时文件
+*~
 *.swp
 *.swo
-*~
 
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.temp
-
-# Downloads
-downloads/
+# 根目录会话记录不想提交时再取消注释
+# /sessionlog.md
