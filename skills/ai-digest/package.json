@@ -1,0 +1,21 @@
+{
+  "name": "ai-digest",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CDP-based daily AI/Tech digest collector. Connects to a logged-in Chrome on :9222, gathers material from many sources, and emits a structured bundle for Claude to write into one readable article.",
+  "bin": {
+    "ai-digest": "./collect.js"
+  },
+  "scripts": {
+    "collect": "node collect.js",
+    "chrome": "node chrome-launch.js"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0",
+    "puppeteer-core": "^23.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
