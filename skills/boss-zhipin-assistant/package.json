@@ -1,0 +1,19 @@
+{
+  "name": "boss-zhipin-assistant-skill",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "chrome-remote-interface": "^0.33.3"
+  },
+  "scripts": {
+    "start-browser": "node scripts/browser-start.js",
+    "login-check": "node scripts/boss-login-check.js",
+    "nav": "node scripts/browser-nav.js",
+    "eval": "node scripts/browser-eval.js",
+    "screenshot": "node scripts/browser-screenshot.js",
+    "extract-jobs": "node scripts/boss-extract-jobs.js",
+    "apply-assisted": "node scripts/boss-apply-assisted.js",
+    "record": "node scripts/boss-record.js"
+  }
+}
