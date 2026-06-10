@@ -121,7 +121,7 @@ export async function withPage(fn, { reuse = false } = {}) {
 }
 
 // Navigate and return the rendered text content of the page.
-export async function getText(url, { waitMs = 2500, waitUntil = 'networkidle2', pauseOnChallenge = true, label } = {}) {
+export async function getText(url, { waitMs = 4000, waitUntil = 'networkidle2', pauseOnChallenge = true, label } = {}) {
   return withPage(async (page) => {
     await page.goto(url, { waitUntil, timeout: 45000 }).catch(() => {});
     await sleep(waitMs);
@@ -131,7 +131,7 @@ export async function getText(url, { waitMs = 2500, waitUntil = 'networkidle2', 
 }
 
 // Navigate and return raw HTML (useful for XML/RSS that Cloudflare guards).
-export async function getHtml(url, { waitMs = 1500, waitUntil = 'domcontentloaded', pauseOnChallenge = true, label } = {}) {
+export async function getHtml(url, { waitMs = 3000, waitUntil = 'domcontentloaded', pauseOnChallenge = true, label } = {}) {
   return withPage(async (page) => {
     await page.goto(url, { waitUntil, timeout: 45000 }).catch(() => {});
     await sleep(waitMs);
@@ -144,10 +144,11 @@ export async function getHtml(url, { waitMs = 1500, waitUntil = 'domcontentloade
 // passes Cloudflare since it originates from the real page). Returns string.
 // If the origin page itself throws a challenge/login wall, pause for the human
 // (interactive) before issuing the in-page fetch.
-export async function browserFetch(url, refererOrigin, { pauseOnChallenge = true, label } = {}) {
+export async function browserFetch(url, refererOrigin, { pauseOnChallenge = true, label, waitMs = 4000 } = {}) {
   const origin = refererOrigin || new URL(url).origin;
   return withPage(async (page) => {
-    await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await page.goto(origin, { waitUntil: 'networkidle2', timeout: 45000 }).catch(() => {});
+    await sleep(waitMs);
     if (pauseOnChallenge) await waitForHuman(page, label || origin);
     return page.evaluate(async (u) => {
       const r = await fetch(u, { credentials: 'include' });
@@ -215,6 +216,95 @@ export async function getArticle(url, { waitMs = 2200, pauseOnChallenge = true, 
       return { title: document.title || '', text };
     });
   });
+}
+
+// Open a page, enable CDP Network monitoring, navigate + scroll, and collect all
+// response bodies whose URL matches urlPattern. Returns the raw parsed responses
+// plus the final page snapshot. Use this as the foundation for GraphQL / XHR
+// interception on X, Reddit, or any JS-heavy SPA — the caller owns parsing.
+export async function interceptResponses(url, {
+  urlPattern = /./,
+  scrolls = 6,
+  waitMsAfterNavigation = 4000,
+  waitMsAfterScroll = 1500,
+  pauseOnChallenge = true,
+  label,
+} = {}) {
+  const browser = await connect();
+  const page = await browser.newPage();
+  let cdpSession;
+  try {
+    await page.setUserAgent(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+    );
+    cdpSession = await page.target().createCDPSession();
+    await cdpSession.send('Network.enable', {
+      maxResourceBufferSize: 50_000_000,
+      maxTotalBufferSize: 200_000_000,
+    });
+
+    const requestMeta = new Map();
+    const responses = [];
+
+    const onResponse = (params) => {
+      const u = params.response?.url || '';
+      if (urlPattern.test(u)) {
+        requestMeta.set(params.requestId, {
+          url: u,
+          status: params.response.status,
+          mimeType: params.response.mimeType,
+        });
+      }
+    };
+    const onFinished = async (params) => {
+      const meta = requestMeta.get(params.requestId);
+      if (!meta) return;
+      try {
+        const raw = await cdpSession.send('Network.getResponseBody', { requestId: params.requestId });
+        const text = raw.base64Encoded
+          ? Buffer.from(raw.body, 'base64').toString('utf8')
+          : raw.body;
+        try {
+          responses.push({ url: meta.url, status: meta.status, body: JSON.parse(text) });
+        } catch {
+          responses.push({ url: meta.url, status: meta.status, body: text });
+        }
+      } catch {
+        // body may have been evicted from the buffer — ignore
+      }
+    };
+
+    cdpSession.on('Network.responseReceived', onResponse);
+    cdpSession.on('Network.loadingFinished', onFinished);
+
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    await sleep(waitMsAfterNavigation);
+    if (pauseOnChallenge) await waitForHuman(page, label || url);
+
+    for (let i = 0; i < scrolls; i++) {
+      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 1.8)));
+      await sleep(waitMsAfterScroll);
+    }
+    await sleep(1000); // let final in-flight responses land
+
+    cdpSession.removeListener('Network.responseReceived', onResponse);
+    cdpSession.removeListener('Network.loadingFinished', onFinished);
+
+    const snapshot = await page.evaluate(() => ({
+      url: location.href,
+      title: document.title,
+      capturedAt: new Date().toISOString(),
+      text: document.body?.innerText?.slice(0, 2000) || '',
+    }));
+
+    return { responses, page: snapshot };
+  } finally {
+    if (cdpSession) {
+      cdpSession.removeAllListeners?.();
+      try { await cdpSession.detach(); } catch {}
+    }
+    try { await page.close(); } catch {}
+  }
 }
 
 export async function isReachable(endpoint = DEFAULT_ENDPOINT) {

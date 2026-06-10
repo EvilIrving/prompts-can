@@ -75,13 +75,13 @@ GitHub trending、Product Hunt、Hugging Face、HN 首页、Reddit top 这些是
 
 ## 配置 sources.json
 
-逐来源开关与参数都在 `sources.json`:`keywords`(相关性过滤)、`hn`、`rss.feeds[]`、`producthunt.feeds[]`、`huggingface.modelUrls[]`、`arxiv`、`github.releaseRepos[]/searchQueries[]`、`web.pages[]`(JS 渲染页)、`reddit.subreddits[]`(sort=hot|top|new)、`x.lists[]`、`v2ex`、`output`(recencyHours / 各类上限 / 时区 / enrichTopN / pauseForVerification)。加源就往对应数组里加对象,无需改代码。
+逐来源开关与参数都在 `sources.json`:`keywords`(相关性过滤)、`hn`、`rss.feeds[]`、`producthunt.feeds[]`、`huggingface.modelUrls[]`、`arxiv`、`github.releaseRepos[]/searchQueries[]`、`web.pages[]`(JS 渲染页)、`reddit.subreddits[]`(sort=hot|top|new)、`x.lists[]`(GraphQL 拦截为主,DOM 回退)、`v2ex`、`output`(recencyHours / 各类上限 / 时区 / enrichTopN / pauseForVerification)。加源就往对应数组里加对象,无需改代码。
 
 **写稿用什么 AI**:脚本不调用任何 AI、不产出文章,只输出素材包。成文由运行本 skill 的 Claude(本机会话或定时任务那次运行)读 `out/digest-<date>.md` 直接写,无独立模型调用、无需 API key。若要脚本完全自动直出成品(脚本内直连 Claude API),需另设 `ANTHROPIC_API_KEY` 并加一个写稿脚本——默认不走这条路。
 
 ## 人机验证 / 登录(交互式暂停)
 
-抓 X、V2EX、Reddit、JS 渲染官方页时,若页面弹出 Cloudflare 验证、验证码或登录墙,脚本会**暂停并保留该页面**,在终端提示你去 Chrome 窗口里完成验证,然后回终端按 Enter 继续(验证通过后也会自动继续)。这样就不会像以前那样「等几秒就抓走、直接切下一页」。
+X 优先走 GraphQL 拦截（CDP Network 层截获 timeline GraphQL 响应，拿结构化 tweet JSON；DOM 为空时回退）。此外，抓 X、V2EX、Reddit、JS 渲染官方页时,若页面弹出 Cloudflare 验证、验证码或登录墙,脚本会**暂停并保留该页面**,在终端提示你去 Chrome 窗口里完成验证,然后回终端按 Enter 继续(验证通过后也会自动继续)。这样就不会像以前那样「等几秒就抓走、直接切下一页」。
 
 - 仅在**交互式运行**(终端有 TTY)时暂停;**定时/无人值守**运行不会卡住,会把该来源记为 gap 继续。
 - 开关:`sources.json` 的 `output.pauseForVerification`(默认 true)。等待上限用环境变量 `AI_DIGEST_VERIFY_TIMEOUT`(秒,默认 180)。强制无人值守:`AI_DIGEST_NONINTERACTIVE=1`。
