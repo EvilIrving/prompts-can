@@ -1,0 +1,159 @@
+# Claude Code statusline: Dir | Model | Context % | Out tok/s | 5h: % (reset) | 7d: % (reset)
+$ErrorActionPreference = 'SilentlyContinue'
+
+$raw = [Console]::In.ReadToEnd()
+if (-not $raw) { exit 0 }
+
+try {
+    $data = $raw | ConvertFrom-Json
+} catch {
+    exit 0
+}
+
+# Context window
+$used = [double]($data.context_window.current_usage.input_tokens) +
+        [double]($data.context_window.current_usage.cache_creation_input_tokens) +
+        [double]($data.context_window.current_usage.cache_read_input_tokens)
+$window = [double]($data.context_window.context_window_size)
+
+if ($window -gt 0) {
+    $ctxPct = [math]::Round(($used / $window) * 100)
+} else {
+    $ctxPct = 0
+}
+
+# Model name
+$modelName = $data.model.display_name
+
+# Directory name
+$dirName = if ($data.workspace.current_dir) {
+    Split-Path $data.workspace.current_dir -Leaf
+} else { '' }
+
+# Output tokens for speed calc
+$outputTokens = $data.context_window.current_usage.output_tokens
+
+# Rate limits
+$fivePct  = [math]::Round($data.rate_limits.five_hour.used_percentage)
+$fiveReset  = $data.rate_limits.five_hour.resets_at
+$sevenPct = [math]::Round($data.rate_limits.seven_day.used_percentage)
+$sevenReset = $data.rate_limits.seven_day.resets_at
+
+# ---- Colors ----
+$e = [char]27
+$RESET   = "${e}[0m"
+$DIM     = "${e}[2m"
+$GREEN   = "${e}[32m"
+$YELLOW  = "${e}[33m"
+$RED     = "${e}[31m"
+$BLUE    = "${e}[94m"
+$MAGENTA = "${e}[95m"
+$CYAN    = "${e}[36m"
+
+# ---- format_reset ----
+function Format-Reset($timestamp) {
+    if (-not $timestamp) { return '' }
+    $epoch = ([DateTimeOffset]$timestamp).ToUnixTimeSeconds()
+    $now   = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $diff  = $epoch - $now
+    if ($diff -le 0) { return '' }
+    $mins  = [math]::Floor($diff / 60)
+    $hours = [math]::Floor($mins / 60)
+    $days  = [math]::Floor($hours / 24)
+    if ($days -ge 1) {
+        return "{0}d{1}h" -f $days, ($hours % 24)
+    } elseif ($hours -ge 1) {
+        return "{0}h{1}m" -f $hours, ($mins % 60)
+    } else {
+        return "{0}m" -f $mins
+    }
+}
+
+# ---- usage_color ----
+function Usage-Color($pct) {
+    if ($pct -ge 90) { return $RED }
+    elseif ($pct -ge 70) { return $MAGENTA }
+    else { return $BLUE }
+}
+
+# ---- Build parts ----
+$parts = @()
+
+# Dir
+if ($dirName) {
+    $parts += "${CYAN}${dirName}${RESET}"
+}
+
+# Git branch
+$branch = ''
+try {
+    $wd = $data.workspace.current_dir
+    if ($wd) {
+        $branch = & git -C $wd rev-parse --abbrev-ref HEAD 2>$null
+        if ($branch -eq 'HEAD') {
+            $branch = & git -C $wd rev-parse --short HEAD 2>$null
+        }
+    }
+} catch { }
+if ($branch) {
+    $parts += "${YELLOW}${branch}${RESET}"
+}
+
+# Model
+if ($modelName) {
+    $parts += "${DIM}${modelName}${RESET}"
+}
+
+# Context %
+if ($ctxPct -ge 85) { $ctxColor = $RED }
+elseif ($ctxPct -ge 70) { $ctxColor = $YELLOW }
+else { $ctxColor = $GREEN }
+$parts += "${DIM}Ctx${RESET} ${ctxColor}${ctxPct}%${RESET}"
+
+# Speed (cached)
+$speedCache = Join-Path $env:TEMP '.claude-statusline-speed'
+$nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+if ($outputTokens -gt 0) {
+    $prevSpeed = ''
+    if (Test-Path $speedCache) {
+        $prev = Get-Content $speedCache -Raw
+        $parts2 = $prev -split "`t"
+        $prevOut  = [double]$parts2[0]
+        $prevTime = [double]$parts2[1]
+        $prevSpeed = $parts2[2]
+        $deltaTokens = $outputTokens - $prevOut
+        $deltaMs = $nowMs - $prevTime
+        if ($deltaTokens -gt 0 -and $deltaMs -gt 0) {
+            $prevSpeed = '{0:F1}' -f ($deltaTokens / ($deltaMs / 1000.0))
+        }
+    }
+    if ($prevSpeed) {
+        $parts += "${DIM}Out${RESET} ${prevSpeed}${DIM} tok/s${RESET}"
+    }
+    "$outputTokens`t$nowMs`t$prevSpeed" | Set-Content $speedCache -NoNewline
+}
+
+# 5h
+if ($null -ne $fivePct -and $fivePct -gt 0) {
+    $color = Usage-Color $fivePct
+    $resetStr = Format-Reset $fiveReset
+    if ($resetStr) {
+        $parts += "${DIM}5h:${RESET} ${color}${fivePct}%${RESET} ${DIM}(${resetStr})${RESET}"
+    } else {
+        $parts += "${DIM}5h:${RESET} ${color}${fivePct}%${RESET}"
+    }
+}
+
+# 7d
+if ($null -ne $sevenPct -and $sevenPct -gt 0) {
+    $color = Usage-Color $sevenPct
+    $resetStr = Format-Reset $sevenReset
+    if ($resetStr) {
+        $parts += "${DIM}7d:${RESET} ${color}${sevenPct}%${RESET} ${DIM}(${resetStr})${RESET}"
+    } else {
+        $parts += "${DIM}7d:${RESET} ${color}${sevenPct}%${RESET}"
+    }
+}
+
+# ---- Output ----
+Write-Host ($parts -join ' | ')
