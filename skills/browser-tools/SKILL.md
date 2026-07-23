@@ -1,99 +1,196 @@
 ---
 name: browser-tools
-description: 用于需要分析网页内容的深度网络调研。以下任一情况必须触发：用户要求调研、竞品分析、资料搜集、数据挖掘或多源事实核验；关键结论依赖网页原文或结构化数据；Web Search、网页读取、fetch 或 curl 只返回摘要、正文缺失或截断、来源质量不足；目标页依赖 JavaScript、登录态、登录墙或人机验证。触发后先用 Web Search 和普通抓取，结果满足相关性、权威性、完整性、时效性和可核验性时停止；仅在不满足时升级到 CDP。不要用于简单导航、单一公开页面已足够的查询、前端测试或通用浏览器自动化。登录和验证交给人工，禁止绕过付费墙。
-metadata:
-  trigger-intents: deep-web-research, competitor-research, source-verification, web-data-mining
-  trigger-signals: multi-source evidence, incomplete content, dynamic DOM, authenticated content, login wall, human verification
-  escalation-order: web-search, fetch-plus-readability, jina-reader, cdp
-  do-not-trigger: simple navigation, sufficient single public source, frontend testing, generic browser automation
-  hard-boundary: never bypass paywalls; pause for user login or human verification
+description: Interactive browser automation via Chrome DevTools Protocol. Use when you need to interact with web pages, test frontends, or when user interaction with a visible browser is required.
 ---
 
-# 分层网页调研
+# Browser Tools
 
-将 CDP 作为质量提升和访问能力补充，而不是所有调研任务的默认入口。普通开放网页优先使用成本更低、速度更快的搜索和文本抓取；只有这些方式无法取得足够可靠的信息时，才使用可见 Chrome 的真实 DOM。
+Chrome DevTools Protocol tools for agent-assisted web automation. These tools connect to Chrome running on `:9222` with remote debugging enabled.
 
-## 安装
+## Setup
 
-在 Skill 目录执行：
+Run once before first use:
 
 ```bash
+cd {baseDir}/browser-tools
 npm install
-chmod +x browser-*.js
 ```
 
-当前启动脚本面向 macOS 和 Google Chrome。可通过 `BROWSER_TOOLS_CHROME` 指定 Chrome 可执行文件，通过 `BROWSER_TOOLS_CHROME_DATA_DIR` 指定 Profile 根目录，通过 `BROWSER_TOOLS_PORT` 修改默认端口 `9222`。
-
-## 标准调研流程
-
-### 第一层：搜索与普通抓取
-
-先使用当前系统或代理可用的 Web Search 搜索相关来源，再使用内置网页读取工具，或用 `fetch` 获取开放网页的原始 HTML 并交给 Readability 提取正文。`fetch + Readability` 不执行页面 JavaScript：前者负责请求服务器返回的 HTML，后者只负责从这份 HTML 中清理导航、广告和侧栏并提取正文。
-
-直接抓取为空、正文缺失或结构难以解析时，可将目标 URL 拼接到 `https://r.jina.ai/http://目标地址` 或 `https://r.jina.ai/https://目标地址`，使用 Jina Reader 获取 Markdown。匿名访问不要求 API Key，当前限额按每分钟 20 次管理；记录本轮调用次数并避免并发突发，收到 `429` 或限流响应时读取 `Retry-After`，若不存在则等待 60 秒后重试，最多重试一次。不要向 Jina Reader 发送公司内网地址、带密钥或令牌的 URL、认证请求头、Cookie、个人数据或其他敏感内容。
-
-评估结果是否满足任务所需的相关性、来源权威性、正文完整性、时效性和关键内容可核验性。若普通方式已经取得完整正文、关键数据和足够来源，不要启动 Chrome 或 CDP。
-
-### 第二层：CDP 质量提升
-
-搜索结果仅有摘要，且 `fetch + Readability` 与允许使用的 Jina Reader 仍无法取得足够正文，或关键数据由 JavaScript 渲染、内容需要现有登录态、来源质量仍不足时，升级到 CDP。CDP 会先由 Chrome 加载页面并执行 JavaScript，再把渲染后的真实 DOM 交给 Readability；它与 `fetch + Readability` 使用相同的正文提取思路，但输入分别是原始 HTML 和浏览器渲染后的 DOM。先启动隔离浏览器并复制最近使用的 Profile：
+## Start Chrome
 
 ```bash
-./browser-start.js --profile
+{baseDir}/browser-start.js              # Fresh profile
+{baseDir}/browser-start.js --profile    # Copy user's profile (cookies, logins)
 ```
 
-需要指定 Profile 时执行：
+Launch Chrome with remote debugging on `:9222`. Use `--profile` to preserve user's authentication state.
+
+## Navigate
 
 ```bash
-./browser-start.js --profile="Profile 1"
+{baseDir}/browser-nav.js https://example.com
+{baseDir}/browser-nav.js https://example.com --new
 ```
 
-打开目标页面并提取真实 DOM：
+Navigate to URLs. Use `--new` flag to open in a new tab instead of reusing current tab.
+
+## Evaluate JavaScript
 
 ```bash
-./browser-research.js open "https://example.com/article"
+{baseDir}/browser-eval.js 'document.title'
+{baseDir}/browser-eval.js 'document.querySelectorAll("a").length'
 ```
 
-脚本返回 `STATUS: PAUSED` 和退出码 `2` 时，立即停止自动化，让用户在当前 Chrome 窗口完成登录、验证码或人机验证。用户确认完成后，从同一标签页继续，不重新访问初始 URL：
+Execute JavaScript in the active tab. Code runs in async context. Use this to extract data, inspect page state, or perform DOM operations programmatically.
+
+## Screenshot
 
 ```bash
-./browser-research.js resume
+{baseDir}/browser-screenshot.js
 ```
 
-脚本返回 `STATUS: BLOCKED`、`REASON: paywall` 和退出码 `3` 时停止，不点击订阅、不修改 DOM、不尝试隐藏遮罩或调用未授权接口。
+Capture current viewport and return temporary file path. Use this to visually inspect page state or verify UI changes.
 
-只检查当前会话状态时执行：
+## Pick Elements
 
 ```bash
-./browser-research.js status
+{baseDir}/browser-pick.js "Click the submit button"
 ```
 
-需要机器可读结果时给任一命令添加 `--json`。
+**IMPORTANT**: Use this tool when the user wants to select specific DOM elements on the page. This launches an interactive picker that lets the user click elements to select them. The user can select multiple elements (Cmd/Ctrl+Click) and press Enter when done. The tool returns CSS selectors for the selected elements.
 
-## 行为约束
+Common use cases:
+- User says "I want to click that button" → Use this tool to let them select it
+- User says "extract data from these items" → Use this tool to let them select the elements
+- When you need specific selectors but the page structure is complex or ambiguous
 
-不要因为本 Skill 提供 CDP 能力就跳过 Web Search、`fetch + Readability` 和适用时的 Jina Reader。把 CDP 用于补齐缺失内容、验证关键细节或读取必须在真实浏览器环境中呈现的页面，不要重复抓取已经足够完整的开放内容。
-
-升级到 CDP 后优先使用 `browser-research.js`；它会保存目标标签页并支持人工处理后恢复。不要将 Cookie、Local Storage、Profile 副本或会话状态加入分享包和版本控制。
-
-检测到验证墙后不要自动点击、填写或轮询绕过；明确告诉用户需要在可见浏览器中处理。恢复时读取当前页面状态，若仍被阻断则继续保持暂停。
-
-付费墙是不可恢复阻断。登录后仍显示订阅要求时，按付费墙处理。
-
-无论使用哪一层，均保留来源 URL；涉及关键结论时交叉核验多个来源，并区分搜索摘要、普通抓取正文和浏览器真实 DOM 三种证据，不将登录状态等同于内容授权。
-
-## 底层工具
-
-需要检查页面结构时使用 `browser-eval.js`，需要导航或新标签页时使用 `browser-nav.js`，需要用户选择 DOM 元素时使用 `browser-pick.js`，需要截图验证视觉状态时使用 `browser-screenshot.js`。不要在调研输出中打印 `browser-cookies.js` 的结果。
-
-旧版 `browser-content.js <url>` 仅保留兼容性，不具备阻断识别和恢复语义；新任务不要使用它。
-
-## 分享
-
-生成白名单分享包，避免混入 `node_modules`、站点专用脚本或本机数据：
+## Cookies
 
 ```bash
-npm run package:skill -- ~/Desktop/browser-tools-skill.zip
+{baseDir}/browser-cookies.js
 ```
 
-接收方将压缩包内的 `browser-tools` 放入 `~/.claude/skills/` 后执行安装命令即可；Profile 副本和会话文件只会写入接收方本机的 `~/.cache/browser-tools`。
+Display all cookies for the current tab including domain, path, httpOnly, and secure flags. Use this to debug authentication issues or inspect session state.
+
+## Extract Page Content
+
+```bash
+{baseDir}/browser-content.js https://example.com
+```
+
+Navigate to a URL and extract readable content as markdown. Uses Mozilla Readability for article extraction and Turndown for HTML-to-markdown conversion. Works on pages with JavaScript content (waits for page to load).
+
+## When to Use
+
+- Testing frontend code in a real browser
+- Interacting with pages that require JavaScript
+- When user needs to visually see or interact with a page
+- Debugging authentication or session issues
+- Scraping dynamic content that requires JS execution
+
+---
+
+## Efficiency Guide
+
+### DOM Inspection Over Screenshots
+
+**Don't** take screenshots to see page state. **Do** parse the DOM directly:
+
+```javascript
+// Get page structure
+document.body.innerHTML.slice(0, 5000)
+
+// Find interactive elements
+Array.from(document.querySelectorAll('button, input, [role="button"]')).map(e => ({
+  id: e.id,
+  text: e.textContent.trim(),
+  class: e.className
+}))
+```
+
+### Complex Scripts in Single Calls
+
+Wrap everything in an IIFE to run multi-statement code:
+
+```javascript
+(function() {
+  // Multiple operations
+  const data = document.querySelector('#target').textContent;
+  const buttons = document.querySelectorAll('button');
+  
+  // Interactions
+  buttons[0].click();
+  
+  // Return results
+  return JSON.stringify({ data, buttonCount: buttons.length });
+})()
+```
+
+### Batch Interactions
+
+**Don't** make separate calls for each click. **Do** batch them:
+
+```javascript
+(function() {
+  const actions = ["btn1", "btn2", "btn3"];
+  actions.forEach(id => document.getElementById(id).click());
+  return "Done";
+})()
+```
+
+### Typing/Input Sequences
+
+```javascript
+(function() {
+  const text = "HELLO";
+  for (const char of text) {
+    document.getElementById("key-" + char).click();
+  }
+  document.getElementById("submit").click();
+  return "Submitted: " + text;
+})()
+```
+
+### Reading App/Game State
+
+Extract structured state in one call:
+
+```javascript
+(function() {
+  const state = {
+    score: document.querySelector('.score')?.textContent,
+    status: document.querySelector('.status')?.className,
+    items: Array.from(document.querySelectorAll('.item')).map(el => ({
+      text: el.textContent,
+      active: el.classList.contains('active')
+    }))
+  };
+  return JSON.stringify(state, null, 2);
+})()
+```
+
+### Waiting for Updates
+
+If DOM updates after actions, add a small delay with bash:
+
+```bash
+sleep 0.5 && {baseDir}/browser-eval.js '...'
+```
+
+### Investigate Before Interacting
+
+Always start by understanding the page structure:
+
+```javascript
+(function() {
+  return {
+    title: document.title,
+    forms: document.forms.length,
+    buttons: document.querySelectorAll('button').length,
+    inputs: document.querySelectorAll('input').length,
+    mainContent: document.body.innerHTML.slice(0, 3000)
+  };
+})()
+```
+
+Then target specific elements based on what you find.
