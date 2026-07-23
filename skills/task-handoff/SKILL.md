@@ -1,32 +1,32 @@
 ---
-name: continuation-handoff
+name: task-handoff
 description: >-
-  Use only when the user explicitly requests a handoff, continuation summary,
-  cross-context transfer, session-reset recovery context, or material that lets
-  another executor resume the work. Do not trigger merely because a task is
-  unfinished, the conversation may end, the topic changes, or the user is
-  discussing this skill. 仅当用户明确要求 handoff、续写摘要、跨上下文接续、
-  会话重置前的恢复材料，或要求下一位执行者能够继续任务时使用；不得仅因任务
-  未完成、对话可能结束、话题切换，或用户正在讨论本技能而触发。
+  Use only when the user explicitly requests a task handoff, cross-context or
+  cross-agent transfer, continuation packet, session-reset recovery context, or
+  material that lets another executor resume an active task. Do not trigger for
+  a conversation recap, durable project memory, or merely because work remains
+  unfinished. 仅当用户明确要求任务交接、跨上下文或跨执行者接续、会话重置前的
+  恢复材料，或要求下一位执行者继续当前任务时使用；不得用于普通会话摘要、长期
+  项目记忆，也不得仅因任务尚未完成而触发。
 ---
 
-# Continuation Handoff / 任务接续交接
+# Task Handoff / 任务交接
 
 ## When to use / 何时使用
 
-Activate this skill only after an explicit request for a handoff, continuation summary, cross-window or cross-agent transfer, pre-reset recovery context, or equivalent material for resuming work.
+Activate this skill only after an explicit request for a task handoff, cross-window or cross-agent transfer, pre-reset recovery context, or equivalent material for resuming an active task.
 
-仅在用户明确要求 handoff、续写摘要、跨窗口或跨执行者交接、会话重置前的恢复上下文，或其他用于继续工作的等价材料时启用本技能。
+仅在用户明确要求任务交接、跨窗口或跨执行者接续、会话重置前的恢复上下文，或其他用于继续当前任务的等价材料时启用本技能。
 
-Do not activate it merely because work remains unfinished, the user pauses, the conversation seems likely to end, the topic changes, or the user is evaluating, editing, or discussing this skill itself.
+Do not activate it merely because work remains unfinished, the user pauses, the conversation seems likely to end, the topic changes, or the user is evaluating, editing, or discussing this skill itself. A request that only asks what happened belongs to `session-summary`. Durable knowledge that should affect future project work belongs to `project-memory`; do not write `PROJECT_MEMORY.md` from this skill.
 
-不得仅因工作尚未完成、用户暂停、对话似乎即将结束、话题发生变化，或用户正在评价、修改或讨论本技能本身而启用。
+不得仅因工作尚未完成、用户暂停、对话似乎即将结束、话题发生变化，或用户正在评价、修改或讨论本技能本身而启用。仅复盘“发生了什么”时使用 `session-summary`；需要长期影响项目工作的知识使用 `project-memory`，本技能不写入 `PROJECT_MEMORY.md`。
 
 ## Objective / 目标
 
-Create a self-contained continuity record that enables the next executor to resume accurately without rereading the full conversation, repeating completed work, or rediscovering known constraints and failures.
+Create a self-contained task-state record that enables the next executor to resume accurately without rereading the full conversation, repeating completed work, or rediscovering known constraints and failures.
 
-生成一份可独立理解的接续记录，使下一位执行者无需重读完整对话、重复已经完成的工作，也无需重新发现已知约束和失败原因，即可准确继续任务。
+生成一份可独立理解的任务状态记录，使下一位执行者无需重读完整对话、重复已经完成的工作，也无需重新发现已知约束和失败原因，即可准确继续任务。
 
 Optimize for recoverability, correctness, and operational usefulness rather than maximum compression. Do not impose a compression ratio, word limit, fixed outline, or mandatory checklist. The handoff may retain a substantial portion of the available context whenever that information remains useful.
 

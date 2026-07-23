@@ -15,11 +15,13 @@
 | Skill | 时机 | 作用 |
 | :--- | :--- | :--- |
 | [`pre-commit`](skills/pre-commit/SKILL.md) | 要提交 | 按 staged diff 生成 Conventional Commits 中文标题，确认后 `git commit`。 |
-| [`sessionlog`](skills/sessionlog/SKILL.md) | 收尾或要你记 | 往项目根 `sessionlog.md` 顶上加一段值得留的上下文。 |
-| [`summarize-session`](skills/summarize-session/SKILL.md) | 换会话 | 叙事体总结本轮对话，路径和结论写具体。 |
-| [`asking`](skills/asking/SKILL.md) | 只想聊清楚 | 只读：不改文件、不跑会写盘的命令。 |
+| [`session-summary`](skills/session-summary/SKILL.md) | 要复盘当前会话 | 简洁、如实地总结这次对话发生了什么。 |
+| [`task-handoff`](skills/task-handoff/SKILL.md) | 要换窗口或执行者继续任务 | 保存当前状态、已完成项、待办、阻塞和第一个后续动作。 |
+| [`project-memory`](skills/project-memory/SKILL.md) | 要长期记住项目知识 | 将持续有效的决策、约束和经验写入项目根 `PROJECT_MEMORY.md`。 |
+| [`inquiry`](skills/inquiry/SKILL.md) | 只想调查或聊清楚 | 只读检查项目并根据证据回答，不修改文件或制定实施计划。 |
 | [`icon-generate`](skills/icon-generate/SKILL.md) | 要 Logo / SVG | 读 README 或代码定主题，按偏 Apple 的图标思路出图。 |
 | [`book-metadata`](skills/book-metadata/SKILL.md) | 整理 txt 书 | 补 frontmatter、纠年份、改名。 |
+| [`brand-writing`](skills/brand-writing/SKILL.md) | 写品牌商业分析 | 将研究或口述打磨成长文和短视频脚本，并优先核查事实。 |
 
 ## Prompts
 

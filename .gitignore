@@ -7,8 +7,8 @@ Thumbs.db
 *.swp
 *.swo
 
-# 根目录会话记录不想提交时再取消注释
-# /sessionlog.md
+# 根目录项目记忆不想提交时再取消注释
+# /PROJECT_MEMORY.md
 
 # 密钥文件，永远不提交
 *.key
