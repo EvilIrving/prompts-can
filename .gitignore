@@ -9,3 +9,8 @@ Thumbs.db
 
 # 根目录会话记录不想提交时再取消注释
 # /sessionlog.md
+
+# 密钥文件，永远不提交
+*.key
+providers/chatgpt-desktop/chatgpt-switch/auth.*.json
+!providers/chatgpt-desktop/chatgpt-switch/shu.key.example

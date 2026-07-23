@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Switch ChatGPT desktop app between personal ChatGPT login and company Sub2API (api.shu.cool)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+CODEX_HOME = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+CONFIG_TOML = CODEX_HOME / "config.toml"
+AUTH_JSON = CODEX_HOME / "auth.json"
+SWITCH_DIR = CODEX_HOME / "chatgpt-switch"
+STATE_FILE = SWITCH_DIR / "state"
+AUTH_OFFICIAL = SWITCH_DIR / "auth.official.json"
+AUTH_SHU = SWITCH_DIR / "auth.shu.json"
+KEY_FILE = SWITCH_DIR / "shu.key"
+MARK_BEGIN = "# >>> chatgpt-provider:begin"
+MARK_END = "# <<< chatgpt-provider:end"
+
+SHU_BASE_URL = "https://api.shu.cool/v1"
+SHU_PROVIDER_ID = "shu"
+
+SHU_BLOCK = f"""{MARK_BEGIN}
+# Managed by ~/.codex/chatgpt-provider — do not edit by hand.
+openai_base_url = "{SHU_BASE_URL}"
+preferred_auth_method = "apikey"
+model_provider = "{SHU_PROVIDER_ID}"
+
+[model_providers.{SHU_PROVIDER_ID}]
+name = "shu cool"
+base_url = "{SHU_BASE_URL}"
+wire_api = "responses"
+requires_openai_auth = true
+{MARK_END}
+"""
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def ensure_dirs() -> None:
+    SWITCH_DIR.mkdir(parents=True, exist_ok=True)
+    SWITCH_DIR.chmod(0o700)
+
+
+def read_state() -> str:
+    if STATE_FILE.exists():
+        return STATE_FILE.read_text(encoding="utf-8").strip() or "unknown"
+    if CONFIG_TOML.exists() and MARK_BEGIN in CONFIG_TOML.read_text(encoding="utf-8"):
+        return "shu"
+    return "official"
+
+
+def write_state(name: str) -> None:
+    STATE_FILE.write_text(name + "\n", encoding="utf-8")
+
+
+def read_shu_key() -> str:
+    env_key = os.environ.get("SHU_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    if env_key and env_key.strip():
+        return env_key.strip()
+
+    if KEY_FILE.exists():
+        key = KEY_FILE.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+
+    die(
+        "missing company API key.\n"
+        f"  put it in {KEY_FILE}\n"
+        "  or: export SHU_API_KEY='sk-...'"
+    )
+
+
+def backup_official_auth() -> None:
+    if not AUTH_JSON.exists():
+        die(f"missing {AUTH_JSON}; open ChatGPT and sign in with your personal account first")
+
+    data = json.loads(AUTH_JSON.read_text(encoding="utf-8"))
+    mode = data.get("auth_mode")
+    has_tokens = isinstance(data.get("tokens"), dict) and bool(data["tokens"])
+
+    # Only overwrite official backup when current auth looks like ChatGPT login.
+    if mode == "chatgpt" or has_tokens:
+        shutil.copy2(AUTH_JSON, AUTH_OFFICIAL)
+        AUTH_OFFICIAL.chmod(0o600)
+        print(f"backed up personal auth -> {AUTH_OFFICIAL}")
+    elif not AUTH_OFFICIAL.exists():
+        die(
+            "current auth.json is not a ChatGPT login, and no official backup exists.\n"
+            "switch back to personal ChatGPT login once, then retry."
+        )
+
+
+def write_shu_auth(api_key: str) -> None:
+    payload = {
+        "auth_mode": "apikey",
+        "OPENAI_API_KEY": api_key,
+    }
+    AUTH_SHU.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    AUTH_SHU.chmod(0o600)
+    shutil.copy2(AUTH_SHU, AUTH_JSON)
+    AUTH_JSON.chmod(0o600)
+    print(f"wrote API-key auth -> {AUTH_JSON}")
+
+
+def restore_official_auth() -> None:
+    if not AUTH_OFFICIAL.exists():
+        die(f"missing official auth backup: {AUTH_OFFICIAL}")
+    shutil.copy2(AUTH_OFFICIAL, AUTH_JSON)
+    AUTH_JSON.chmod(0o600)
+    print(f"restored personal auth <- {AUTH_OFFICIAL}")
+
+
+def strip_managed_block(text: str) -> str:
+    while True:
+        start = text.find(MARK_BEGIN)
+        if start < 0:
+            break
+        end = text.find(MARK_END, start)
+        if end < 0:
+            die("found managed begin marker without end marker in config.toml")
+        end = end + len(MARK_END)
+        # Also drop surrounding blank lines once.
+        while start > 0 and text[start - 1] == "\n":
+            start -= 1
+            if start > 0 and text[start - 1] == "\n":
+                break
+        while end < len(text) and text[end] == "\n":
+            end += 1
+            break
+        text = text[:start] + "\n" + text[end:]
+    return text
+
+
+def apply_shu_config() -> None:
+    if not CONFIG_TOML.exists():
+        die(f"missing {CONFIG_TOML}")
+
+    original = CONFIG_TOML.read_text(encoding="utf-8")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = CONFIG_TOML.with_suffix(f".toml.backup-{stamp}")
+    shutil.copy2(CONFIG_TOML, backup)
+    print(f"backed up config -> {backup}")
+
+    # TOML gotcha: bare keys after a [table] belong to that table.
+    # Always inject the managed block at the very top so model_provider /
+    # openai_base_url stay top-level.
+    cleaned = strip_managed_block(original).lstrip("\n")
+    cleaned = SHU_BLOCK.rstrip() + "\n\n" + cleaned
+    if not cleaned.endswith("\n"):
+        cleaned += "\n"
+    CONFIG_TOML.write_text(cleaned, encoding="utf-8")
+    print(f"enabled shu provider block at top of {CONFIG_TOML}")
+
+
+def apply_official_config() -> None:
+    if not CONFIG_TOML.exists():
+        die(f"missing {CONFIG_TOML}")
+
+    original = CONFIG_TOML.read_text(encoding="utf-8")
+    if MARK_BEGIN not in original:
+        print("config already without managed shu block")
+        return
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = CONFIG_TOML.with_suffix(f".toml.backup-{stamp}")
+    shutil.copy2(CONFIG_TOML, backup)
+    print(f"backed up config -> {backup}")
+
+    cleaned = strip_managed_block(original).lstrip("\n")
+    if not cleaned.endswith("\n"):
+        cleaned += "\n"
+    CONFIG_TOML.write_text(cleaned, encoding="utf-8")
+    print(f"removed shu provider block from {CONFIG_TOML}")
+
+
+def chatgpt_running() -> bool:
+    try:
+        out = subprocess.check_output(["pgrep", "-f", "/Applications/ChatGPT.app"], text=True)
+        return bool(out.strip())
+    except subprocess.CalledProcessError:
+        return False
+
+
+def quit_chatgpt() -> None:
+    if not chatgpt_running():
+        return
+    print("quitting ChatGPT.app ...")
+    subprocess.run(["osascript", "-e", 'tell application "ChatGPT" to quit'], check=False)
+    for _ in range(40):
+        if not chatgpt_running():
+            break
+        time.sleep(0.25)
+    else:
+        subprocess.run(["pkill", "-f", "/Applications/ChatGPT.app"], check=False)
+        time.sleep(1)
+
+
+def restart_chatgpt(mode: str) -> None:
+    """Relaunch ChatGPT desktop.
+
+    Critical: the Electron shell ignores config.toml openai_base_url and uses
+    process.env.CODEX_API_BASE_URL (else hardcodes api.openai.com). Dock/open
+    launches do not inherit shell exports, so we must start the binary with env.
+    """
+    quit_chatgpt()
+
+    app_bin = Path("/Applications/ChatGPT.app/Contents/MacOS/ChatGPT")
+    if not app_bin.exists():
+        die(f"ChatGPT binary not found: {app_bin}")
+
+    env = os.environ.copy()
+    # Avoid leftover proxy envs from a previous shu launch in this shell.
+    env.pop("CODEX_API_BASE_URL", None)
+    env.pop("CODEX_API_ENDPOINT", None)
+
+    if mode == "shu":
+        api_key = read_shu_key()
+        env["CODEX_API_BASE_URL"] = SHU_BASE_URL
+        env["OPENAI_API_KEY"] = api_key
+        print(f"opening ChatGPT.app with CODEX_API_BASE_URL={SHU_BASE_URL} ...")
+    else:
+        print("opening ChatGPT.app (official endpoint) ...")
+
+    subprocess.Popen(
+        [str(app_bin)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def status() -> None:
+    ensure_dirs()
+    state = read_state()
+    print(f"active: {state}")
+    print(f"config: {CONFIG_TOML}")
+    print(f"auth:   {AUTH_JSON}")
+    print(f"key:    {KEY_FILE} {'(present)' if KEY_FILE.exists() else '(missing)'}")
+    if AUTH_JSON.exists():
+        data = json.loads(AUTH_JSON.read_text(encoding="utf-8"))
+        key = data.get("OPENAI_API_KEY")
+        key_info = "null" if key is None else f"set(len={len(str(key))})"
+        print(f"auth_mode: {data.get('auth_mode')}  OPENAI_API_KEY: {key_info}")
+    if CONFIG_TOML.exists():
+        text = CONFIG_TOML.read_text(encoding="utf-8")
+        print(f"managed_block: {'yes' if MARK_BEGIN in text else 'no'}")
+        print(f"openai_base_url present: {'openai_base_url' in text}")
+
+
+def switch_shu(restart: bool) -> None:
+    ensure_dirs()
+    api_key = read_shu_key()
+    backup_official_auth()
+    write_shu_auth(api_key)
+    apply_shu_config()
+    write_state("shu")
+    print("switched to: shu (api.shu.cool)")
+    if restart:
+        restart_chatgpt("shu")
+    else:
+        print("skip restart; run: chatgpt-provider shu   (must use this script to launch)")
+
+
+def switch_official(restart: bool) -> None:
+    ensure_dirs()
+    restore_official_auth()
+    apply_official_config()
+    write_state("official")
+    print("switched to: official (personal ChatGPT login)")
+    if restart:
+        restart_chatgpt("official")
+    else:
+        print("skip restart; run: chatgpt-provider official")
+
+
+def print_help() -> None:
+    print(
+        f"""Usage:
+  chatgpt-provider status
+  chatgpt-provider official [--no-restart]
+  chatgpt-provider shu [--no-restart]
+  chatgpt-provider help
+
+What it does:
+  official  restore personal ChatGPT OAuth auth.json, remove Sub2API config block
+  shu       point ChatGPT desktop at https://api.shu.cool/v1 with company API key
+
+Setup once:
+  1. Open https://api.shu.cool , create/copy an API key
+  2. Save it:
+       umask 077
+       print -r -- 'sk-你的密钥' > {KEY_FILE}
+  3. Make sure ChatGPT desktop is currently signed in with your personal account
+     (so the script can back up auth.json)
+
+Important:
+  ChatGPT desktop Electron shell ignores config.toml openai_base_url and defaults
+  to https://api.openai.com unless launched with CODEX_API_BASE_URL.
+  Always start via this script when testing shu — do not reopen from Dock alone.
+"""
+    )
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        print_help()
+        sys.exit(1)
+
+    args = sys.argv[1:]
+    cmd = args[0]
+    restart = "--no-restart" not in args
+
+    if cmd in {"help", "-h", "--help"}:
+        print_help()
+        return
+    if cmd == "status":
+        status()
+        return
+    if cmd in {"shu", "company", "relay"}:
+        switch_shu(restart=restart)
+        return
+    if cmd in {"official", "personal", "chatgpt"}:
+        switch_official(restart=restart)
+        return
+
+    die(f"unknown command: {cmd}\n\nrun: chatgpt-provider help")
+
+
+if __name__ == "__main__":
+    main()
