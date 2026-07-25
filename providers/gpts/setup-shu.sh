@@ -3,6 +3,18 @@
 #
 # setup-shu.sh — Company provider switcher for Codex / ChatGPT Desktop on macOS
 # =============================================================================
+# macOS Gatekeeper note:
+# If you got this file from someone else (download, AirDrop, WeChat, email, USB),
+# macOS may block it with "cannot verify developer". Pick one of:
+#
+#   Option A — remove quarantine flag (one-time fix):
+#     xattr -d com.apple.quarantine ./setup-shu.sh && chmod +x ./setup-shu.sh && ./setup-shu.sh install
+#
+#   Option B — run with bash directly (bypasses Gatekeeper):
+#     bash setup-shu.sh install
+#
+# Files created locally on your own machine do not have this issue.
+# =============================================================================
 # Feature-for-feature port of setup-shu.ps1 (Windows) to macOS shell.
 #
 # .EXAMPLE
@@ -23,7 +35,7 @@ COMMAND="${1:-status}"
 VALUE="${2:-}"
 
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
-BACKUP_LIMIT=10
+BACKUP_LIMIT=3
 TIMEOUT_SEC=15
 FORCE=false
 DRY_RUN=false
@@ -531,10 +543,49 @@ restore_backup_impl() {
     ok "Restored: $source_path"
 }
 
+# ── Install (merged from the old install.sh) ────────────────────────
+do_install() {
+    local source_path target_path profile
+    source_path="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")" || die "Cannot determine my own path."
+    target_path="$CODEX_HOME/setup-shu.sh"
+    profile="$HOME/.zshrc"
+
+    # Already installed at the target location?
+    if [[ -f "$target_path" ]]; then
+        local target_resolved
+        target_resolved="$(cd "$(dirname "$target_path")" 2>/dev/null && pwd)/$(basename "$target_path")"
+        if [[ "$source_path" == "$target_resolved" ]]; then
+            info "Already installed at $target_path."
+            setup_gpts_alias "$profile" "$target_path"
+            return
+        fi
+    fi
+
+    mkdir -p "$CODEX_HOME"
+    cp "$source_path" "$target_path"
+    chmod 755 "$target_path"
+    setup_gpts_alias "$profile" "$target_path"
+    ok "Installed: $target_path"
+    warn 'Reload the shell (source ~/.zshrc), then run: gpts help'
+}
+
+setup_gpts_alias() {
+    local profile="$1" target="$2"
+    [[ -f "$profile" ]] || : > "$profile"
+    if grep -Eq '^[[:space:]]*alias[[:space:]]+gpts=' "$profile"; then
+        sed -i '' 's|^[[:space:]]*alias[[:space:]]\+gpts=.*$|alias gpts="$HOME/.codex/setup-shu.sh"|' "$profile"
+    else
+        printf '\nalias gpts="$HOME/.codex/setup-shu.sh"\n' >> "$profile"
+    fi
+}
+
 # ── Help (mirrors Show-Help) ─────────────────────────────────────────
 show_help() {
     cat <<EOF
 Codex company provider setup
+
+Install:
+  ./setup-shu.sh install             Install to ~/.codex/ and set up the gpts alias
 
 Recommended onboarding:
   gpts env                           Enter SHU_API_KEY securely (hidden input)
@@ -559,12 +610,18 @@ Backup commands:
   gpts backup clear -Force           Delete all backups without a prompt
 
 Options:
-  -BackupLimit 10                    Keep the latest 10 backups (range: 1-100)
+  -BackupLimit 3                     Keep the latest 3 backups (range: 1-100)
   -TimeoutSec 15                     Connection-test timeout (range: 3-60)
   -CodexHome <path>                  Override the Codex config directory
   -Force                             Skip confirmation prompts
   -DryRun                            Preview changes without applying
   -NoColor                           Disable coloured output
+
+macOS Gatekeeper (if macOS blocks the script):
+  Option A — remove quarantine flag:
+    xattr -d com.apple.quarantine ./setup-shu.sh && chmod +x ./setup-shu.sh && ./setup-shu.sh install
+  Option B — run with bash directly (bypasses Gatekeeper):
+    bash setup-shu.sh install
 
 Notes:
   - No administrator / sudo rights are required.
@@ -611,6 +668,9 @@ main() {
             ;;
         status)
             show_status
+            ;;
+        install)
+            do_install
             ;;
         help|--help|-h)
             show_help
