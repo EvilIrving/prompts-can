@@ -3,6 +3,12 @@
 # skillmesh 使用说明
 # =============================================================================
 #
+# 【本文件即完整说明书】可单独拷走使用；运行时再执行 ./skillmesh --help 看参数细节。
+#
+# 意图:
+#   管理多个 AI Agent 的 Skills：以 .agents/skills 为统一源库，软链同步到
+#   Claude / Codex / Cursor / Pi / Grok（全局或项目级）。
+#
 # skillmesh 用来管理多个 AI Agent 的 Skills。它把 .agents/skills 当作统一源库，
 # 再将其中的 Skill 以软链形式同步到 Claude、Codex、Cursor、Pi 和 Grok。
 # 除了全局目录，也可以在单个项目中维护一套项目专用的 Skills。
@@ -10,6 +16,8 @@
 # 本脚本不负责从市场、Git 仓库或压缩包中寻找和下载 Skill；这些内容拿到本地后，
 # 可用 import 加入源库，或用 adopt 收纳某个 Agent 已经拥有的 Skill。
 # 完整的运行时帮助可通过 ./skillmesh --help 查看。
+#
+# 依赖: bash、常规 Unix 工具（ln/mkdir/find 等）；不需要 sudo。
 #
 # 目录约定
 # --------
@@ -85,6 +93,24 @@
 # enable SKILL [...] / disable SKILL [...]
 #   enable 是 sync 的简写，用于只向指定 Agent 启用几个 Skill。disable 是 remove
 #   的简写，只移除目标目录中的受管软链，源库里的 Skill 会保留。
+#
+# 故障速查
+# --------
+#   · Permission denied
+#       chmod +x ./skillmesh.sh  或  bash ./skillmesh.sh ...
+#   · macOS 无法验证开发者
+#       xattr -d com.apple.quarantine ./skillmesh.sh
+#   · 源库为空 / list 无 Skill
+#       确认 .agents/skills/<name>/SKILL.md 存在；或 skillmesh init 后 import
+#   · 目标冲突（conflict）
+#       status/doctor 查看；目标已有非本脚本管理的目录时不会强行覆盖
+#   · 断链 / 失效软链
+#       skillmesh clean   或  skillmesh doctor
+#   · 只想改某一 Agent
+#       --target claude  或  --target claude,pi
+#   · 运行时完整帮助
+#       ./skillmesh --help
+#   · 依赖：bash、标准 Unix 工具（ln/mkdir/find）；无需 sudo
 #
 # 常用示例
 # --------

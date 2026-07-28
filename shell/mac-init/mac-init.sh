@@ -1,7 +1,39 @@
 #!/bin/zsh
-# macOS System Initialization Script
-# Based on macos-setup-guide.md documentation
-# Usage: chmod +x init.sh && ./init.sh
+# =============================================================================
+#  mac-init.sh  —  macOS 新机初始化（Homebrew / 系统偏好 / 开发环境）
+# =============================================================================
+#
+# 【本文件即说明书】可单独拷走；同目录可选：Brewfile、macos-setup-guide.md、
+# vscode-extensions.txt（有则用，没有也能跑交互主流程）。
+#
+# 意图:
+#   在新 Mac 上半自动完成：网络检测、Homebrew、系统设置、常用 CLI/GUI 软件、
+#   Node(fnm)/Git/SSH 等开发环境。交互式执行，按提示操作。
+#
+# 依赖:
+#   - macOS + zsh
+#   - 网络（装 Homebrew 与 cask）
+#   - 部分步骤需要管理员密码（osascript / sudo 提示时输入）
+#
+# 用法:
+#   cd 到本脚本所在目录（推荐）
+#   chmod +x mac-init.sh
+#   ./mac-init.sh
+#   # 或: zsh mac-init.sh
+#
+# 故障:
+#   · Permission denied → chmod +x 或 zsh mac-init.sh
+#   · 无法验证开发者 → xattr -d com.apple.quarantine ./mac-init.sh
+#   · Homebrew 安装失败 → 检查网络/代理；官网 https://brew.sh 手动装后再跑
+#   · cask 装失败 → brew update 后重试；或跳过该项手动装
+#   · 系统设置不生效 → 注销或重启（脚本头部说明）
+#   · 不要在非 macOS 上运行
+#
+# 注意:
+#   - 会改系统偏好与安装软件，请确认在自己的机器上运行
+#   - 更细的软件列表见同目录 macos-setup-guide.md / Brewfile（若存在）
+#
+# =============================================================================
 
 set -e
 
@@ -13,61 +45,6 @@ BLUE='\033[0;34m'
 PURPLE='\033[0;35m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
-
-# ==================== Script Overview ====================
-# This script is designed for macOS system initialization. It automates the installation of essential tools,
-# configuration of system settings, and setup of development environments. Below is a detailed breakdown:
-#
-# 1. **Prerequisites**
-#    - Checks network connectivity.
-#    - Installs Homebrew (if not already installed).
-#
-# 2. **System Settings**
-#    - Mouse: Adjusts movement and scroll speed.
-#    - Keyboard: Optimizes key repeat rate and initial delay.
-#    - Finder: Shows hidden files, disables .DS_Store generation.
-#    - Dock: Hides recent applications.
-#    - Menu Bar: Adjusts spacing and padding.
-#    - Spotlight: Optionally disables indexing to save resources.
-#
-# 3. **Software Installation**
-#    - Terminal Tools (via Homebrew Formulae):
-#      - `fnm`: Node.js version manager.
-#      - `git`: Version control system.
-#      - `pnpm`: Fast, disk-efficient package manager.
-#      - `mole`: Terminal tool for managing SSH tunnels.
-#      - `tree`: Directory structure visualization.
-#      - `yt-dlp`: YouTube video downloader.
-#      - `ffmpeg`: Multimedia framework for video/audio processing.
-#    - GUI Applications (via Homebrew Casks):
-#      - `google-chrome`: Web browser.
-#      - `visual-studio-code`: Code editor.
-#      - `iterm2`: Terminal emulator.
-#      - `orbstack`: Docker alternative for macOS.
-#      - `maccy`: Clipboard manager.
-#      - `keka`: File archiver.
-#      - `squirrel-app`: Configures Rime input method with custom settings. See [Rime Configuration Guide](https://simgv.com/2022/01/06/rime/).
-#      - `cc-switch`: Quick network proxy switcher.
-#      - `localsend`: File sharing app.
-#    - Manual Installation:
-#      - `WeChat`, `Qoder`, `RunCat`, `Lemon Cleaner`, `ClashVerge`, `MiaoYan`, `Vivo 办公套件`.
-#
-# 4. **Development Environment**
-#    - Configures `fnm` for Node.js management.
-#    - Sets up Git user information.
-#    - Generates and configures SSH keys for GitHub.
-#
-# Usage:
-# ```bash
-# chmod +x init.sh
-# ./init.sh
-# ```
-# Follow the interactive prompts to complete the setup.
-#
-# Notes:
-# - Some settings require a system restart to take effect.
-# - Ensure you have administrator privileges for certain operations.
-# ==========================================================
 
 # ==================== Utility Functions ====================
 print_header() {

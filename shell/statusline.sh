@@ -1,5 +1,33 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# =============================================================================
+#  statusline.sh  —  Claude Code 状态栏脚本（stdin JSON → 一行状态）
+# =============================================================================
+#
+# 【本文件即说明书】本脚本不是给人在终端里手敲玩的，而是给 Claude Code 调用。
+#
+# 意图:
+#   从 stdin 读 Claude Code 传入的 JSON，输出一行状态：
+#   目录 | 模型 | Context% | 5h 用量 | 7d 用量 等。
+#
+# 依赖:
+#   - bash、jq（必须在 PATH）
+#     macOS: brew install jq
+#
+# 安装到 Claude Code（示例）:
+#   复制到 ~/.claude/statusline.sh 并 chmod +x
+#   在 Claude Code settings 里配置 statusLine 指向该路径
+#   （具体字段名以你当前 Claude Code 版本文档为准）
+#
+# 手动自测:
+#   echo '{"model":{"display_name":"test"},"workspace":{"current_dir":"/tmp/x"}}' | ./statusline.sh
+#
+# 故障:
+#   · 状态栏空白 → 检查 jq 是否安装；settings 路径是否可执行
+#   · Permission denied → chmod +x statusline.sh
+#   · 不要用 set -e 改本脚本：缺字段时 jq 空结果是常态
+#
 # Claude Code statusline: Dir | Model | Context % | 5h: % (reset) | 7d: % (reset)
+# =============================================================================
 exec 2>/dev/null
 
 input=$(cat)
