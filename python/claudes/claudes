@@ -1,5 +1,44 @@
 #!/usr/bin/env python3
-"""Switch Claude Code providers from one ~/.claude/models.json file."""
+"""claudes — Claude Code 多供应商 / 模型切换器
+
+【本文件即说明书】可单独拷走，但通常与 models.json 一起由 install.sh 安装。
+
+意图:
+  根据 ~/.claude/models.json 在多个 provider（官方 / 公司中转 / DeepSeek 等）
+  之间切换，并写回 ~/.claude/settings.json 所需的环境变量与模型字段。
+
+依赖:
+  - Python 3.9+
+  - 已安装 Claude Code
+  - 配置文件: ~/.claude/models.json（可用 CLAUDE_MODELS_FILE / CLAUDE_HOME 覆盖）
+
+安装（推荐）:
+  在含 claudes + models.json 的目录执行: ./install.sh
+  source ~/.zshrc && claudes help
+
+常用命令:
+  claudes help
+  claudes status
+  claudes list
+  claudes use <provider>
+  claudes env          # 如需写入 API key（视 models 定义）
+
+故障:
+  · Missing file: models.json
+      → 运行 install.sh，或从模板复制 models.json 到 ~/.claude/
+  · Provider not found
+      → claudes list 查看可用名；检查 models.json 的 providers
+  · 切换后 Claude 仍旧模型
+      → 彻底退出 Claude Code 再开；claudes status 核对
+  · Permission / lock
+      → 删除残留 ~/.claude/.claudes.lock 后重试
+  · 直接运行本文件
+      → python3 claudes help   或装好后用 alias claudes
+
+环境变量:
+  CLAUDE_HOME          默认 ~/.claude
+  CLAUDE_MODELS_FILE  默认 $CLAUDE_HOME/models.json
+"""
 
 from __future__ import annotations
 

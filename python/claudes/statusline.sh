@@ -1,5 +1,16 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# =============================================================================
+#  statusline.sh  —  Claude Code 状态栏（claudes 包附带副本）
+# =============================================================================
+#
+# 【本文件即说明书】供 Claude Code 调用，不是交互式 CLI。
+# 意图 / 依赖 / 自测 / 故障：与仓库 shell/statusline.sh 相同。
+# 依赖: bash + jq（brew install jq）
+# 安装: 通常由 python/claudes/install.sh 复制到 ~/.claude/statusline.sh
+# 自测: echo '{"model":{"display_name":"t"},"workspace":{"current_dir":"/x"}}' | ./statusline.sh
+#
 # Claude Code statusline: Dir | Model | Context % | 5h: % (reset) | 7d: % (reset)
+# =============================================================================
 exec 2>/dev/null
 
 input=$(cat)

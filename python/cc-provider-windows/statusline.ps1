@@ -1,4 +1,28 @@
+# =============================================================================
+#  statusline.ps1  —  Claude Code 状态栏（Windows / PowerShell）
+# =============================================================================
+#
+# 【本文件即说明书】供 Claude Code 调用，不要双击运行。
+#
+# 意图:
+#   从 stdin 读 JSON，输出一行：目录 | 模型 | Context% | Out tok/s | 5h | 7d
+#
+# 依赖:
+#   - Windows PowerShell 5.1+ 或 PowerShell 7+
+#   - 无需 jq（用 ConvertFrom-Json）
+#
+# 安装:
+#   复制到 Claude Code 配置的 statusLine 脚本路径，保证可被 pwsh/powershell 执行
+#
+# 自测（PowerShell）:
+#   '{"model":{"display_name":"t"},"workspace":{"current_dir":"C:\\x"},"context_window":{"context_window_size":100,"current_usage":{"input_tokens":10}}}' | powershell -File .\statusline.ps1
+#
+# 故障:
+#   · 状态栏空白 → settings 路径错误；或执行策略拦截（用 -ExecutionPolicy Bypass）
+#   · 不要双击本文件
+#
 # Claude Code statusline: Dir | Model | Context % | Out tok/s | 5h: % (reset) | 7d: % (reset)
+# =============================================================================
 $ErrorActionPreference = 'SilentlyContinue'
 
 $raw = [Console]::In.ReadToEnd()

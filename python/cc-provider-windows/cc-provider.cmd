@@ -1,4 +1,34 @@
 @echo off
+REM =============================================================================
+REM  cc-provider.cmd  —  Windows 上切换 Claude Code 供应商（provider-switch）
+REM =============================================================================
+REM
+REM  【本文件即说明书】可用记事本打开；不要双击期望交互帮助（请带参数运行）。
+REM
+REM  意图:
+REM    根据同目录 common.json + providers\*.json，合并写入
+REM    %USERPROFILE%\.claude\settings.json，切换官方/第三方模型供应商。
+REM
+REM  依赖:
+REM    - Windows + PowerShell 5.1+
+REM    - 同目录: common.json、providers\（如 deepseek.json）
+REM    - 已安装 Claude Code
+REM
+REM  用法（在脚本所在目录打开 cmd/PowerShell）:
+REM    cc-provider.cmd --help
+REM    cc-provider.cmd --list
+REM    cc-provider.cmd deepseek
+REM    cc-provider.cmd official
+REM
+REM  故障:
+REM    · 双击一闪而过 → 在文件夹地址栏输入 cmd，再运行带参数的命令
+REM    · 被 PowerShell 策略拦截 → 本脚本已 Bypass；仍失败则 Unblock-File
+REM    · File not found common.json → 不要只拷 .cmd，需整个目录
+REM    · 切换后 Claude 未变 → 全退 Claude 再开；检查 settings.json
+REM    · 需要管理员？ → 不需要；请用日常登录用户运行
+REM
+REM  更完整说明见同目录 README.md（若存在）。
+REM =============================================================================
 setlocal
 
 set "_self=%~f0"
@@ -227,16 +257,24 @@ function Show-Providers {
 
 function Show-Help {
     @"
-Usage:
+================================================================
+  cc-provider  — Windows Claude Code 供应商切换
+================================================================
+【本 .cmd 文件顶部 REM 有完整中文说明】记事本打开即可。
+
+意图:
+  合并 common.json + providers\<name>.json → %USERPROFILE%\.claude\settings.json
+
+用法:
   cc-provider --list
   cc-provider --help
   cc-provider <provider-name>
 
 Providers:
   official
-  custom providers from: $ProvidersDir
+  自定义: $ProvidersDir
 
-Config files:
+Config:
   common:   $CommonFile
   provider: $ProvidersDir\<provider-name>.json
   output:   $ClaudeSettings
@@ -245,6 +283,12 @@ Examples:
   cc-provider --list
   cc-provider deepseek
   cc-provider official
+
+故障:
+  · 缺 common.json / providers → 拷贝整个 cc-provider-windows 目录
+  · 切换无效 → 退出 Claude Code 再开
+  · official 会去掉第三方 ANTHROPIC_* 等 env key
+  · 其它 provider 在 common 上 deep-merge
 
 Notes:
   official uses common.json only and removes third-party provider env keys.
