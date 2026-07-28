@@ -1,18 +1,36 @@
 #!/usr/bin/env node
 /**
- * BOSS 直聘岗位抓取（Chrome CDP）
+ * zhipin-cdp-scraper.mjs — BOSS 直聘岗位抓取（Chrome CDP）
  *
- * 复用 browser-tools 思路：连接本机已登录 Chrome（:9222），
- * 在 www.zhipin.com 页面内 fetch 接口，继承真实 Cookie / TLS / __zp_stoken__。
+ * 【本文件即说明书】可与 browser-tools 一起拷走使用。
  *
- * 用法：
+ * 意图:
+ *   连接本机已登录 Chrome（默认 :9222），在 zhipin 页面上下文 fetch，
+ *   继承真实 Cookie / TLS / __zp_stoken__，避免纯 requests 风控。
+ *
+ * 依赖:
+ *   - Node.js
+ *   - puppeteer-core（优先 ./browser-tools/node_modules，其次全局 skill 路径）
+ *     在 browser-tools 目录: npm install
+ *   - Chrome 以远程调试已启动并登录 BOSS
+ *
+ * 前置:
+ *   node browser-tools/browser-start.js --profile
+ *   在弹出的 Chrome 里登录 zhipin.com
+ *
+ * 用法:
  *   node zhipin-cdp-scraper.mjs --check
  *   node zhipin-cdp-scraper.mjs --category frontend --pages 2 --max-jobs 30
  *   node zhipin-cdp-scraper.mjs --category aigc --pages 2 --max-jobs 30
  *   node zhipin-cdp-scraper.mjs --category all --pages 1 --max-jobs 15
+ *   # 或: python3 zhipin-job-scraper.py ...（转发到本脚本）
  *
- * 前置：browser-tools/browser-start.js --profile，并已登录 BOSS。
- * 遇到验证码时脚本会暂停，请在浏览器手动完成后回车。
+ * 故障:
+ *   · 找不到 puppeteer-core → cd browser-tools && npm install
+ *   · 连不上 :9222 → 先 browser-start.js；检查端口占用
+ *   · 未登录 / code 35/36/37 → 在调试 Chrome 中重新登录；过验证码
+ *   · 验证码暂停 → 浏览器里手动完成后回车继续
+ *   · 仅本机学习/自用；遵守网站条款与当地法律
  */
 
 import fs from "node:fs";

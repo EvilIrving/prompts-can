@@ -1,10 +1,30 @@
 #!/usr/bin/env python3
-"""Call DeepSeek API for code review / plan review / investigation.
+"""deepseek_call.py — DeepSeek API 调用（供 deepseek_collab.sh 使用）
 
-DeepSeek API is OpenAI-compatible. This script:
-- For review / challenge-diff: gathers git diff context, sends a review prompt
-- For challenge-plan / investigate / implement: sends the user prompt directly
-- All modes are read-only from the script's perspective.
+【本文件即说明书】可单独拷走；通常由同目录 deepseek_collab.sh 调用。
+
+意图:
+  OpenAI 兼容方式调用 DeepSeek：
+  - review / challenge-diff: 收集 git diff 后送审
+  - challenge-plan / investigate / implement: 直接送用户 prompt
+  本脚本本身不改仓库（只读视角）。
+
+依赖:
+  - Python 3.9+
+  - 网络可达 DeepSeek API
+  - API Key: 脚本顶部 INLINE_API_KEY，或环境变量 DEEPSEEK_API_KEY
+
+用法示例:
+  export DEEPSEEK_API_KEY=sk-...
+  python3 deepseek_call.py review --cwd /path/to/repo
+  python3 deepseek_call.py investigate --prompt "为什么失败"
+  # 更完整封装见: ./deepseek_collab.sh help
+
+故障:
+  · DEEPSEEK_API_KEY 未设置 → 填 INLINE_API_KEY 或 export
+  · 401/403 → key 无效或欠费
+  · 连接超时 → 代理/网络；可调 DEEPSEEK_TIMEOUT
+  · 无 git diff → 确认 --cwd 是 git 仓库且有改动
 """
 from __future__ import annotations
 

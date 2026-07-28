@@ -1,17 +1,34 @@
 #!/usr/bin/env python3
-"""
-智能播客/视频处理器
-- 下载音频 (yt-dlp)
-- 语音转文字 (faster-whisper)
-- AI 智能分析 + 定制化翻译总结 (Claude API)
+"""main.py — 智能播客/视频处理器入口
 
-用法:
-  .venv/bin/python smart_podcast.py -u <URL>      # 从 URL 下载并处理
-  .venv/bin/python smart_podcast.py -f <文件>     # 处理本地文件（视频/音频/文本）
-  .venv/bin/python smart_podcast.py -c            # 检查环境配置
-  .venv/bin/python smart_podcast.py --list        # 列出所有订阅
-  .venv/bin/python smart_podcast.py --add "名称" "URL"  # 添加订阅
-  .venv/bin/python smart_podcast.py --download-all      # 下载所有订阅
+【本文件即说明书】请在 python/podcast 项目目录内运行；单独拷走需带上同目录
+  downloader/transcriber/summarizer/env_check/subscriptions/rss_parser 等模块。
+
+意图:
+  下载音频 (yt-dlp) → 语音转文字 (faster-whisper) → AI 总结/翻译。
+  也支持本地音视频/文本，以及 RSS 订阅批量。
+
+依赖:
+  - 先跑同目录 setup.sh 创建 .venv 并装 Python 依赖
+  - 系统工具: yt-dlp、ffmpeg（setup.sh 会检测，需自行 brew install）
+  - 总结阶段需要可用的 AI API（见 env_check / 环境变量）
+
+用法（在项目目录）:
+  ./setup.sh
+  source .venv/bin/activate
+  python main.py -u <URL>           # 从 URL 下载并处理
+  python main.py -f <文件>          # 处理本地文件（视频/音频/文本）
+  python main.py -c                 # 检查环境配置
+  python main.py --list             # 列出订阅
+  python main.py --add "名称" "URL"
+  python main.py --download-all
+
+故障:
+  · ModuleNotFoundError → source .venv/bin/activate 或先 ./setup.sh
+  · yt-dlp/ffmpeg 找不到 → brew install yt-dlp ffmpeg
+  · 转写很慢/OOM → 换更小 whisper 模型或更短音频
+  · API 总结失败 → python main.py -c 查密钥与网络
+  · 卸载/清理 → ./cleanup.sh
 """
 
 import argparse

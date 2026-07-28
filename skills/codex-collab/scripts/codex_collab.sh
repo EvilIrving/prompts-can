@@ -1,6 +1,32 @@
 #!/usr/bin/env bash
-# Simplified wrapper for the OpenAI Codex Claude Code plugin.
+# =============================================================================
+#  codex_collab.sh  —  Codex 第二代理协作（review / challenge / implement）
+# =============================================================================
+#
+# 【本文件即说明书入口】详细子命令见下方 usage() 与: ./codex_collab.sh （无参会打印用法）
+#
+# 意图:
+#   简化调用 OpenAI Codex Claude Code 插件：代码审查、对抗性审查、查 bug、小改实现、
+#   后台任务 status/result/cancel。
+#
+# 依赖:
+#   - 已安装并可运行的 Codex CLI / 插件环境（本脚本不代装）
+#   - bash
+#
+# 用法摘要:
+#   ./codex_collab.sh setup
+#   ./codex_collab.sh review
+#   ./codex_collab.sh challenge-plan --prompt-file plan.md
+#   ./codex_collab.sh investigate "为什么测试失败"
+#   ./codex_collab.sh status [job-id]
+#
+# 故障:
+#   · codex / 插件命令找不到 → 先装 Codex 并完成 setup
+#   · Permission denied → chmod +x 本脚本 或 bash 运行
+#   · 完整参数列表 → 直接运行脚本无参，或看本文件 usage()
+#
 # Usage: codex_collab.sh <setup|review|challenge-diff|challenge-plan|investigate|implement|status|result|cancel> [options]
+# =============================================================================
 set -euo pipefail
 
 usage() {

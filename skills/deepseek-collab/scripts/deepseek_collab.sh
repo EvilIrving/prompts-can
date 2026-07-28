@@ -1,6 +1,34 @@
 #!/usr/bin/env bash
-# Simplified wrapper for DeepSeek API as a second-agent review/analysis tool.
+# =============================================================================
+#  deepseek_collab.sh  —  DeepSeek 第二代理（review / challenge / implement）
+# =============================================================================
+#
+# 【本文件即说明书入口】无参运行会打印 usage；可单独拷走使用。
+#
+# 意图:
+#   用 DeepSeek API 做只读审查、方案挑战、查 bug、小范围实现建议。
+#
+# 依赖:
+#   - bash、python3（脚本内 deepseek_call 等会用到同目录/配套调用方式）
+#   - 有效的 DeepSeek API Key
+#
+# 配置（二选一）:
+#   1) 编辑本文件下方 DEEPSEEK_API_KEY="" 填入 key（单独拷走时最省事）
+#   2) 或在环境里 export DEEPSEEK_API_KEY=...
+#
+# 用法摘要:
+#   ./deepseek_collab.sh review
+#   ./deepseek_collab.sh challenge-plan --prompt-file plan.md
+#   ./deepseek_collab.sh investigate "报错信息..."
+#
+# 故障:
+#   · API key 为空 / 401 → 填写 DEEPSEEK_API_KEY 或 export
+#   · 网络失败 → 检查代理与 https://api.deepseek.com
+#   · Permission denied → chmod +x 或 bash 运行
+#   · 完整参数 → 无参运行本脚本查看 usage()
+#
 # Usage: deepseek_collab.sh <review|challenge-diff|challenge-plan|investigate|implement> [options]
+# =============================================================================
 set -euo pipefail
 
 # ── 配置（填入你自己的 key 即可使用，无需设置环境变量）──────────

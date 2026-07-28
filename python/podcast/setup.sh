@@ -1,4 +1,34 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# =============================================================================
+#  setup.sh  —  podcast-summarizer 一键安装（项目本地 venv）
+# =============================================================================
+#
+# 【本文件即说明书】请在 podcast 项目目录内运行；单独拷走时需带上同目录
+#  Python 源码与 requirements（若有）。
+#
+# 意图:
+#   检测 python3，提示系统工具 yt-dlp / ffmpeg，创建 .venv 并安装 Python 依赖。
+#   不代装 Homebrew 系统包；只装项目私有虚拟环境。
+#
+# 依赖:
+#   - python3（必须）
+#   - yt-dlp、ffmpeg（建议；缺失只警告，需自行 brew install）
+#
+# 用法:
+#   cd python/podcast   # 或你的项目目录
+#   chmod +x setup.sh
+#   ./setup.sh
+#   source .venv/bin/activate
+#
+# 故障:
+#   · python3 未找到 → 先装 Python 3
+#   · yt-dlp/ffmpeg 黄字 → brew install yt-dlp ffmpeg
+#   · pip 失败 → 检查网络；可手动: python3 -m venv .venv && .venv/bin/pip install -r ...
+#   · Permission denied → chmod +x 或 bash setup.sh
+#
+# 卸载: 见同目录 cleanup.sh
+# =============================================================================
+
 # podcast-summarizer 一键安装
 # 使用 venv 隔离依赖，系统级工具需自行安装
 

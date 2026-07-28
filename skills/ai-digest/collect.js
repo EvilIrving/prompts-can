@@ -1,16 +1,26 @@
 #!/usr/bin/env node
-// Orchestrator. Reads sources.json, runs every enabled collector (CDP for gated
-// sources, plain HTTP for APIs/RSS), merges + dedupes + ranks, and writes a
-// material bundle for the writer step:
-//   out/digest-<date>.json   (structured, machine-clean)
-//   out/digest-<date>.md     (human/Claude-readable raw material, grouped)
-//
-// It does NOT write the final article. Claude reads the .md and composes one
-// coherent piece (see SKILL.md §writing). Run chrome-launch.js first so the
-// CDP sources (X, V2EX, JS pages) work; HTTP sources run regardless.
-//
-//   node collect.js                       # uses ./sources.json
-//   node collect.js --sources path.json --out ./out --hours 36
+/**
+ * collect.js — ai-digest 多源素材收集编排器
+ *
+ * 【本文件即说明书】请在 skills/ai-digest 目录运行（依赖 ./collectors、./lib、sources.json）。
+ *
+ * 意图:
+ *   读取 sources.json，对启用的源抓取（CDP 或 HTTP），去重排序，写出
+ *   out/digest-<date>.json 与 .md。不写最终成稿（成稿见 SKILL.md）。
+ *
+ * 依赖:
+ *   - Node.js；本目录 npm 依赖（若 package.json 需要则 npm install）
+ *   - CDP 源需先: node chrome-launch.js 并登录
+ *
+ * 用法:
+ *   node collect.js
+ *   node collect.js --sources path.json --out ./out --hours 36
+ *
+ * 故障:
+ *   · CDP 源失败 → chrome-launch.js；检查登录
+ *   · 缺 sources.json → 使用目录内默认或 --sources 指定
+ *   · 模块找不到 → 在 ai-digest 目录安装依赖；不要只拷单文件
+ */
 
 import fs from 'node:fs';
 import path from 'node:path';

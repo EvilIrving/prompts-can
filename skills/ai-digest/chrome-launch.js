@@ -1,12 +1,25 @@
 #!/usr/bin/env node
-// Launch the LOCAL Chrome with remote debugging on :9222 using a dedicated
-// profile so logins (X, V2EX, etc.) persist across runs. Run this once before
-// collecting. Safe to re-run; it no-ops if a debuggable Chrome is already up.
-//
-//   node chrome-launch.js            # headful, dedicated profile
-//   CDP_PORT=9222 node chrome-launch.js
-//
-// Log in to X / any gated site once in this window; the session is reused.
+/**
+ * chrome-launch.js — 为 ai-digest 启动可 CDP 调试的本机 Chrome
+ *
+ * 【本文件即说明书】属于 skills/ai-digest；单独拷走需能找到本机 Chrome。
+ *
+ * 意图:
+ *   用独立 profile 启动本地 Chrome 并打开远程调试端口（默认 9222），
+ *   供 collect.js 的 X/V2EX 等需登录源使用。可重复运行，已启动则跳过。
+ *
+ * 依赖: Node.js 18+、已安装 Google Chrome / Chromium
+ *
+ * 用法:
+ *   node chrome-launch.js
+ *   CDP_PORT=9222 node chrome-launch.js
+ *   # 首次在窗口内登录 X / V2EX 等，之后复用会话
+ *
+ * 故障:
+ *   · 找不到 Chrome → 安装 Chrome 或改脚本内路径
+ *   · 端口占用但无响应 → 关掉残留 Chrome 或换 CDP_PORT
+ *   · collect 仍失败 → 确认本窗口已登录对应站点
+ */
 
 import { spawn } from 'node:child_process';
 import os from 'node:os';
