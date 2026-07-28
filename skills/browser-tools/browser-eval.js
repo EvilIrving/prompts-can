@@ -1,53 +1,104 @@
 #!/usr/bin/env node
 
-import puppeteer from "puppeteer-core";
+import { config } from "./lib/config.js";
+import {
+	withBrowser,
+	resolvePage,
+	SessionError,
+} from "./lib/session.js";
+import { sanitize } from "./lib/sanitize.js";
+import {
+	parseCommonFlags,
+	success,
+	failure,
+	emitJson,
+	EXIT,
+} from "./lib/result.js";
 
-const code = process.argv.slice(2).join(" ");
-if (!code) {
-	console.log("Usage: browser-eval.js 'code'");
+const flags = parseCommonFlags(process.argv.slice(2));
+const code = flags.rest.join(" ");
+
+if (!code || flags.help) {
+	console.log("Usage: browser-eval.js 'code' [--target <id>] [--url <prefix>] [--json] [--unsafe-raw-output]");
 	console.log("\nExamples:");
 	console.log('  browser-eval.js "document.title"');
-	console.log('  browser-eval.js "document.querySelectorAll(\'a\').length"');
-	process.exit(1);
+	console.log('  browser-eval.js "document.querySelectorAll(\'a\').length" --target ABC123 --json');
+	console.log("\nDefault output is sanitized (credentials redacted, size budgeted).");
+	console.log("Use --unsafe-raw-output only for local debugging; do not feed to models.");
+	process.exit(code ? 0 : 1);
 }
 
-const b = await Promise.race([
-	puppeteer.connect({
-		browserURL: "http://localhost:9222",
-		defaultViewport: null,
-	}),
-	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
-]).catch((e) => {
-	console.error("✗ Could not connect to browser:", e.message);
-	console.error("  Run: browser-start.js");
-	process.exit(1);
-});
+try {
+	await withBrowser(async (browser) => {
+		const { page, target } = await resolvePage(browser, {
+			target: flags.target,
+			url: flags.url,
+			title: flags.title,
+			preferResearchState: true,
+		});
 
-const p = (await b.pages()).at(-1);
+		const timeoutMs = config.commandTimeoutMs;
+		const result = await Promise.race([
+			page.evaluate(async (c) => {
+				const AsyncFunction = (async () => {}).constructor;
+				// Support both expressions and statement blocks.
+				try {
+					return await new AsyncFunction(`return (${c})`)();
+				} catch (error) {
+					if (error instanceof SyntaxError) {
+						return await new AsyncFunction(c)();
+					}
+					throw error;
+				}
+			}, code),
+			new Promise((_, reject) =>
+				setTimeout(() => reject(new Error(`execution_timeout after ${timeoutMs}ms`)), timeoutMs),
+			),
+		]);
 
-if (!p) {
-	console.error("✗ No active tab found");
-	process.exit(1);
-}
+		const data = flags.unsafeRaw ? result : sanitize(result);
+		const payload = success("eval", { result: data, raw: Boolean(flags.unsafeRaw) }, { target });
 
-const result = await p.evaluate((c) => {
-	const AsyncFunction = (async () => {}).constructor;
-	return new AsyncFunction(`return (${c})`)();
-}, code);
+		if (flags.json) {
+			emitJson(payload, EXIT.ok);
+			return;
+		}
 
-if (Array.isArray(result)) {
-	for (let i = 0; i < result.length; i++) {
-		if (i > 0) console.log("");
-		for (const [key, value] of Object.entries(result[i])) {
-			console.log(`${key}: ${value}`);
+		// Human-friendly print (sanitized)
+		const printable = data;
+		if (Array.isArray(printable)) {
+			for (let i = 0; i < printable.length; i++) {
+				if (i > 0) console.log("");
+				if (printable[i] && typeof printable[i] === "object") {
+					for (const [key, value] of Object.entries(printable[i])) {
+						console.log(`${key}: ${typeof value === "object" ? JSON.stringify(value) : value}`);
+					}
+				} else {
+					console.log(printable[i]);
+				}
+			}
+		} else if (typeof printable === "object" && printable !== null) {
+			for (const [key, value] of Object.entries(printable)) {
+				console.log(`${key}: ${typeof value === "object" ? JSON.stringify(value) : value}`);
+			}
+		} else {
+			console.log(printable);
+		}
+	});
+} catch (error) {
+	const codeName =
+		error instanceof SessionError
+			? error.code
+			: /execution_timeout/.test(error.message)
+				? "execution_timeout"
+				: "execution_failed";
+	const payload = failure(codeName, error.message, error.extras || {});
+	if (flags.json) emitJson(payload, EXIT.error);
+	else {
+		console.error(error.message);
+		if (error.extras?.targets) {
+			for (const t of error.extras.targets) console.error(`  ${t.id}  ${t.url}`);
 		}
 	}
-} else if (typeof result === "object" && result !== null) {
-	for (const [key, value] of Object.entries(result)) {
-		console.log(`${key}: ${value}`);
-	}
-} else {
-	console.log(result);
+	process.exit(EXIT.error);
 }
-
-await b.disconnect();

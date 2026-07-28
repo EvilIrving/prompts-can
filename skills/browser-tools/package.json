@@ -5,14 +5,16 @@
 	"description": "Minimal CDP tools for collaborative site exploration",
 	"author": "Mario Zechner",
 	"license": "MIT",
+	"scripts": {
+		"package:skill": "./package-skill.sh",
+		"test": "node --test test/*.test.js",
+		"validate": "node --check browser-start.js && node --check browser-research.js && node --check browser-tabs.js && node --check browser-page.js && node --check browser-action.js && node --check browser-eval.js && node --check browser-nav.js && node --check browser-cookies.js && node --check browser-content.js && node --check browser-screenshot.js && node --check browser-pick.js && node --check lib/session.js && node --check lib/sanitize.js && node --check lib/result.js && node --check lib/extract.js && node --check lib/config.js && node --check lib/barrier-detection.js && node --check lib/snapshot.js"
+	},
 	"dependencies": {
 		"@mozilla/readability": "^0.6.0",
 		"cheerio": "^1.1.2",
 		"jsdom": "^27.0.1",
-		"puppeteer": "^24.31.0",
-		"puppeteer-core": "^23.11.1",
-		"puppeteer-extra": "^3.3.6",
-		"puppeteer-extra-plugin-stealth": "^2.11.2",
+		"puppeteer-core": "^24.31.0",
 		"turndown": "^7.2.2",
 		"turndown-plugin-gfm": "^1.0.2"
 	}

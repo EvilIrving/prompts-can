@@ -1,103 +1,101 @@
 #!/usr/bin/env node
 
-import puppeteer from "puppeteer-core";
-import { Readability } from "@mozilla/readability";
-import { JSDOM } from "jsdom";
-import TurndownService from "turndown";
-import { gfm } from "turndown-plugin-gfm";
+/**
+ * Legacy article extract. Prefer browser-research.js for barrier-aware research.
+ */
 
-// Global timeout - exit if script takes too long
+import { config } from "./lib/config.js";
+import {
+	withBrowser,
+	resolvePage,
+	captureOuterHtml,
+	SessionError,
+	describePage,
+} from "./lib/session.js";
+import { extractArticle } from "./lib/extract.js";
+import {
+	parseCommonFlags,
+	success,
+	failure,
+	emitJson,
+	EXIT,
+} from "./lib/result.js";
+
+const flags = parseCommonFlags(process.argv.slice(2));
+const url = flags.rest[0];
+
+if (!url || flags.help) {
+	console.log("Usage: browser-content.js <url> [--target <id>] [--json]");
+	console.log("\nLegacy extract. Prefer: browser-research.js open <url>");
+	process.exit(url ? 0 : 1);
+}
+
 const TIMEOUT = 30000;
 const timeoutId = setTimeout(() => {
-	console.error("✗ Timeout after 30s");
-	process.exit(1);
+	console.error("Timeout after 30s");
+	process.exit(EXIT.error);
 }, TIMEOUT).unref();
 
-const url = process.argv[2];
+try {
+	await withBrowser(async (browser) => {
+		let page;
+		let target;
+		try {
+			const resolved = await resolvePage(browser, {
+				target: flags.target,
+				preferResearchState: true,
+				allowLastIfSingle: true,
+			});
+			page = resolved.page;
+			target = resolved.target;
+		} catch (error) {
+			if (error instanceof SessionError && error.code === "target_ambiguous") {
+				// Navigate in a new tab when ambiguous to avoid clobbering random tabs
+				page = await browser.newPage();
+			} else if (error instanceof SessionError && error.code === "target_not_found") {
+				page = await browser.newPage();
+			} else {
+				throw error;
+			}
+		}
 
-if (!url) {
-	console.log("Usage: browser-content.js <url>");
-	console.log("\nExtracts readable content from a URL as markdown.");
-	console.log("\nExamples:");
-	console.log("  browser-content.js https://example.com");
-	console.log("  browser-content.js https://en.wikipedia.org/wiki/Rust_(programming_language)");
-	process.exit(1);
-}
+		await Promise.race([
+			page.goto(url, { waitUntil: "networkidle2", timeout: 20000 }),
+			new Promise((r) => setTimeout(r, 10000)),
+		]).catch(() => {});
 
-const b = await Promise.race([
-	puppeteer.connect({
-		browserURL: "http://localhost:9222",
-		defaultViewport: null,
-	}),
-	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
-]).catch((e) => {
-	console.error("✗ Could not connect to browser:", e.message);
-	console.error("  Run: browser-start.js");
-	process.exit(1);
-});
+		const finalUrl = page.url();
+		const html = await captureOuterHtml(page);
+		const article = extractArticle(html, finalUrl, { maxChars: config.maxOutputChars });
+		target = await describePage(page);
 
-const p = (await b.pages()).at(-1);
-if (!p) {
-	console.error("✗ No active tab found");
-	process.exit(1);
-}
+		const payload = success(
+			"content",
+			{
+				url: finalUrl,
+				title: article.title,
+				content: article.content,
+				source: article.source,
+				truncated: article.truncated,
+			},
+			{ target },
+		);
 
-await Promise.race([
-	p.goto(url, { waitUntil: "networkidle2" }),
-	new Promise((r) => setTimeout(r, 10000)),
-]).catch(() => {});
-
-// Get HTML via CDP (works even with TrustedScriptURL restrictions)
-const client = await p.createCDPSession();
-const { root } = await client.send("DOM.getDocument", { depth: -1, pierce: true });
-const { outerHTML } = await client.send("DOM.getOuterHTML", { nodeId: root.nodeId });
-await client.detach();
-
-const finalUrl = p.url();
-
-// Extract with Readability
-const doc = new JSDOM(outerHTML, { url: finalUrl });
-const reader = new Readability(doc.window.document);
-const article = reader.parse();
-
-// Convert to markdown
-function htmlToMarkdown(html) {
-	const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-	turndown.use(gfm);
-	turndown.addRule("removeEmptyLinks", {
-		filter: (node) => node.nodeName === "A" && !node.textContent?.trim(),
-		replacement: () => "",
+		if (flags.json) emitJson(payload, EXIT.ok);
+		else {
+			console.log(`URL: ${finalUrl}`);
+			if (article.title) console.log(`Title: ${article.title}`);
+			if (article.truncated) console.log(`(truncated to ${config.maxOutputChars} chars)`);
+			console.log("");
+			console.log(article.content);
+		}
 	});
-	return turndown
-		.turndown(html)
-		.replace(/\[\\?\[\s*\\?\]\]\([^)]*\)/g, "")
-		.replace(/ +/g, " ")
-		.replace(/\s+,/g, ",")
-		.replace(/\s+\./g, ".")
-		.replace(/\n{3,}/g, "\n\n")
-		.trim();
+	clearTimeout(timeoutId);
+} catch (error) {
+	clearTimeout(timeoutId);
+	const code = error instanceof SessionError ? error.code : "execution_failed";
+	const payload = failure(code, error.message, error.extras || {});
+	if (flags.json) emitJson(payload, EXIT.error);
+	else console.error(error.message);
+	process.exit(EXIT.error);
 }
-
-let content;
-if (article && article.content) {
-	content = htmlToMarkdown(article.content);
-} else {
-	// Fallback
-	const fallbackDoc = new JSDOM(outerHTML, { url: finalUrl });
-	const fallbackBody = fallbackDoc.window.document;
-	fallbackBody.querySelectorAll("script, style, noscript, nav, header, footer, aside").forEach((el) => el.remove());
-	const main = fallbackBody.querySelector("main, article, [role='main'], .content, #content") || fallbackBody.body;
-	const fallbackHtml = main?.innerHTML || "";
-	if (fallbackHtml.trim().length > 100) {
-		content = htmlToMarkdown(fallbackHtml);
-	} else {
-		content = "(Could not extract content)";
-	}
-}
-
-console.log(`URL: ${finalUrl}`);
-if (article?.title) console.log(`Title: ${article.title}`);
-console.log("");
-console.log(content);
-
-process.exit(0);

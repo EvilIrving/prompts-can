@@ -1,44 +1,75 @@
 #!/usr/bin/env node
 
-import puppeteer from "puppeteer-core";
+import {
+	withBrowser,
+	resolvePage,
+	describePage,
+	SessionError,
+} from "./lib/session.js";
+import {
+	parseCommonFlags,
+	success,
+	failure,
+	emitJson,
+	EXIT,
+} from "./lib/result.js";
 
-const args = process.argv.slice(2);
-const newTab = args.includes("--new");
-const reload = args.includes("--reload");
-const url = args.find(a => !a.startsWith("--"));
+const flags = parseCommonFlags(process.argv.slice(2));
+const url = flags.rest.find((a) => !a.startsWith("--"));
 
-if (!url) {
-	console.log("Usage: browser-nav.js <url> [--new] [--reload]");
+if (!url || flags.help) {
+	console.log("Usage: browser-nav.js <url> [--new] [--reload] [--target <id>] [--json]");
 	console.log("\nExamples:");
-	console.log("  browser-nav.js https://example.com          # Navigate current tab");
-	console.log("  browser-nav.js https://example.com --new    # Open in new tab");
-	console.log("  browser-nav.js https://example.com --reload # Navigate and force reload");
-	process.exit(1);
+	console.log("  browser-nav.js https://example.com");
+	console.log("  browser-nav.js https://example.com --new");
+	console.log("  browser-nav.js https://example.com --target ABC123 --json");
+	process.exit(url ? 0 : 1);
 }
 
-const b = await Promise.race([
-	puppeteer.connect({
-		browserURL: "http://localhost:9222",
-		defaultViewport: null,
-	}),
-	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
-]).catch((e) => {
-	console.error("✗ Could not connect to browser:", e.message);
-	console.error("  Run: browser-start.js");
-	process.exit(1);
-});
+try {
+	await withBrowser(async (browser) => {
+		let page;
+		if (flags.newTab) {
+			page = await browser.newPage();
+		} else {
+			const resolved = await resolvePage(browser, {
+				target: flags.target,
+				title: flags.title,
+				preferResearchState: true,
+			});
+			page = resolved.page;
+		}
 
-if (newTab) {
-	const p = await b.newPage();
-	await p.goto(url, { waitUntil: "domcontentloaded" });
-	console.log("✓ Opened:", url);
-} else {
-	const p = (await b.pages()).at(-1);
-	await p.goto(url, { waitUntil: "domcontentloaded" });
-	if (reload) {
-		await p.reload({ waitUntil: "domcontentloaded" });
+		await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 }).catch((error) => {
+			if (error.name !== "TimeoutError") throw error;
+		});
+		if (flags.reload) {
+			await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+		}
+
+		const target = await describePage(page);
+		const payload = success(
+			"nav",
+			{ navigatedTo: url, finalUrl: target.url, newTab: Boolean(flags.newTab) },
+			{ target },
+		);
+
+		if (flags.json) emitJson(payload, EXIT.ok);
+		else {
+			console.log(
+				`${flags.newTab ? "Opened" : "Navigated to"}: ${target.url}${target.id ? ` [${target.id}]` : ""}`,
+			);
+		}
+	});
+} catch (error) {
+	const code = error instanceof SessionError ? error.code : "navigation_failed";
+	const payload = failure(code, error.message, error.extras || {});
+	if (flags.json) emitJson(payload, EXIT.error);
+	else {
+		console.error(error.message);
+		if (error.extras?.targets) {
+			for (const t of error.extras.targets) console.error(`  ${t.id}  ${t.url}`);
+		}
 	}
-	console.log("✓ Navigated to:", url);
+	process.exit(EXIT.error);
 }
-
-await b.disconnect();
