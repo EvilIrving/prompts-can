@@ -1,0 +1,371 @@
+[
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/AI-resistant-technical-evaluations",
+    "slug": "AI-resistant-technical-evaluations",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__AI-resistant-technical-evaluations.md",
+    "chars": 17264,
+    "title": "Designing AI resistant technical evaluations \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues",
+    "slug": "a-postmortem-of-three-recent-issues",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__a-postmortem-of-three-recent-issues.md",
+    "chars": 14039,
+    "title": "A postmortem of three recent issues \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/advanced-tool-use",
+    "slug": "advanced-tool-use",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__advanced-tool-use.md",
+    "chars": 23177,
+    "title": "Introducing advanced tool use on the Claude Developer Platform \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/april-23-postmortem",
+    "slug": "april-23-postmortem",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__april-23-postmortem.md",
+    "chars": 10206,
+    "title": "An update on recent Claude Code quality reports \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/building-c-compiler",
+    "slug": "building-c-compiler",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__building-c-compiler.md",
+    "chars": 15464,
+    "title": "Building a C compiler with a team of parallel Claudes \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/building-effective-agents",
+    "slug": "building-effective-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__building-effective-agents.md",
+    "chars": 18364,
+    "title": "Building Effective AI Agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/claude-code-auto-mode",
+    "slug": "claude-code-auto-mode",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__claude-code-auto-mode.md",
+    "chars": 22859,
+    "title": "How we built Claude Code auto mode: a safer way to skip permissions \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/claude-code-best-practices",
+    "slug": "claude-code-best-practices",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__claude-code-best-practices.md",
+    "chars": 32514,
+    "title": "Best practices for Claude Code - Claude Code Docs",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/claude-code-sandboxing",
+    "slug": "claude-code-sandboxing",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__claude-code-sandboxing.md",
+    "chars": 7707,
+    "title": "Making Claude Code more secure and autonomous with sandboxing \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/claude-think-tool",
+    "slug": "claude-think-tool",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__claude-think-tool.md",
+    "chars": 15268,
+    "title": "The \"think\" tool: Enabling Claude to stop and think \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+    "slug": "code-execution-with-mcp",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__code-execution-with-mcp.md",
+    "chars": 13944,
+    "title": "Code execution with MCP: building more efficient AI agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+    "slug": "contextual-retrieval",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__contextual-retrieval.md",
+    "chars": 15406,
+    "title": "Contextual Retrieval in AI Systems \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    "slug": "demystifying-evals-for-ai-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__demystifying-evals-for-ai-agents.md",
+    "chars": 39225,
+    "title": "Demystifying evals for AI agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/desktop-extensions",
+    "slug": "desktop-extensions",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__desktop-extensions.md",
+    "chars": 17690,
+    "title": "Claude Desktop Extensions: One-click MCP server installation for Claude Desktop \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+    "slug": "effective-context-engineering-for-ai-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__effective-context-engineering-for-ai-agents.md",
+    "chars": 21309,
+    "title": "Effective context engineering for AI agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+    "slug": "effective-harnesses-for-long-running-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__effective-harnesses-for-long-running-agents.md",
+    "chars": 13374,
+    "title": "Effective harnesses for long-running agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+    "slug": "equipping-agents-for-the-real-world-with-agent-skills",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__equipping-agents-for-the-real-world-with-agent-skills.md",
+    "chars": 9613,
+    "title": "Equipping agents for the real world with Agent Skills \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/eval-awareness-browsecomp",
+    "slug": "eval-awareness-browsecomp",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__eval-awareness-browsecomp.md",
+    "chars": 14087,
+    "title": "Eval awareness in Claude Opus 4.6’s BrowseComp performance \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/harness-design-long-running-apps",
+    "slug": "harness-design-long-running-apps",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__harness-design-long-running-apps.md",
+    "chars": 33025,
+    "title": "Harness design for long-running application development \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/how-we-contain-claude",
+    "slug": "how-we-contain-claude",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__how-we-contain-claude.md",
+    "chars": 27988,
+    "title": "How we contain Claude across products \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/infrastructure-noise",
+    "slug": "infrastructure-noise",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__infrastructure-noise.md",
+    "chars": 12400,
+    "title": "Quantifying infrastructure noise in agentic coding evals \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/managed-agents",
+    "slug": "managed-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__managed-agents.md",
+    "chars": 13089,
+    "title": "Scaling Managed Agents: Decoupling the brain from the hands \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+    "slug": "multi-agent-research-system",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__multi-agent-research-system.md",
+    "chars": 26160,
+    "title": "How we built our multi-agent research system \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/swe-bench-sonnet",
+    "slug": "swe-bench-sonnet",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__swe-bench-sonnet.md",
+    "chars": 19238,
+    "title": "Claude SWE-Bench Performance \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+    "slug": "writing-tools-for-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__writing-tools-for-agents.md",
+    "chars": 22018,
+    "title": "Writing effective tools for AI agents—using AI agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/beyond-rate-limits/",
+    "slug": "beyond-rate-limits",
+    "file": "system-prompts/catalogs/engineering/_source/openai__beyond-rate-limits.md",
+    "chars": 8891,
+    "title": "Beyond rate limits: scaling access to Codex and Sora | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/building-chatgpt-atlas/",
+    "slug": "building-chatgpt-atlas",
+    "file": null,
+    "chars": 0,
+    "title": "building-chatgpt-atlas",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/building-codex-windows-sandbox/",
+    "slug": "building-codex-windows-sandbox",
+    "file": "system-prompts/catalogs/engineering/_source/openai__building-codex-windows-sandbox.md",
+    "chars": 21651,
+    "title": "Building a safe, effective sandbox to enable Codex on Windows | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/building-self-improving-tax-agents-with-codex/",
+    "slug": "building-self-improving-tax-agents-with-codex",
+    "file": "system-prompts/catalogs/engineering/_source/openai__building-self-improving-tax-agents-with-codex.md",
+    "chars": 16816,
+    "title": "Building self-improving tax agents with Codex | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/core-dump-epidemiology-data-infrastructure-bug/",
+    "slug": "core-dump-epidemiology-data-infrastructure-bug",
+    "file": "system-prompts/catalogs/engineering/_source/openai__core-dump-epidemiology-data-infrastructure-bug.md",
+    "chars": 23027,
+    "title": "Core dump epidemiology: fixing an 18-year-old bug | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/delivering-low-latency-voice-ai-at-scale/",
+    "slug": "delivering-low-latency-voice-ai-at-scale",
+    "file": "system-prompts/catalogs/engineering/_source/openai__delivering-low-latency-voice-ai-at-scale.md",
+    "chars": 19045,
+    "title": "How OpenAI delivers low-latency voice AI at scale | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/equip-responses-api-computer-environment/",
+    "slug": "equip-responses-api-computer-environment",
+    "file": "system-prompts/catalogs/engineering/_source/openai__equip-responses-api-computer-environment.md",
+    "chars": 14169,
+    "title": "From model to agent: Equipping the Responses API with a computer environment | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/harness-engineering/",
+    "slug": "harness-engineering",
+    "file": "system-prompts/catalogs/engineering/_source/openai__harness-engineering.md",
+    "chars": 20000,
+    "title": "Harness engineering: leveraging Codex in an agent-first world | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/inside-our-in-house-data-agent/",
+    "slug": "inside-our-in-house-data-agent",
+    "file": "system-prompts/catalogs/engineering/_source/openai__inside-our-in-house-data-agent.md",
+    "chars": 16786,
+    "title": "Inside OpenAI’s in-house data agent | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/mrc-supercomputer-networking/",
+    "slug": "mrc-supercomputer-networking",
+    "file": "system-prompts/catalogs/engineering/_source/openai__mrc-supercomputer-networking.md",
+    "chars": 16127,
+    "title": "Supercomputer networking to accelerate large scale AI training | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/open-source-codex-orchestration-symphony/",
+    "slug": "open-source-codex-orchestration-symphony",
+    "file": "system-prompts/catalogs/engineering/_source/openai__open-source-codex-orchestration-symphony.md",
+    "chars": 68738,
+    "title": "An open-source spec for Codex orchestration: Symphony. | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/scaling-postgresql/",
+    "slug": "scaling-postgresql",
+    "file": null,
+    "chars": 0,
+    "title": "scaling-postgresql",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/shipping-sora-for-android-with-codex/",
+    "slug": "shipping-sora-for-android-with-codex",
+    "file": "system-prompts/catalogs/engineering/_source/openai__shipping-sora-for-android-with-codex.md",
+    "chars": 16533,
+    "title": "How we used Codex to build Sora for Android in 28 days | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/speeding-up-agentic-workflows-with-websockets/",
+    "slug": "speeding-up-agentic-workflows-with-websockets",
+    "file": "system-prompts/catalogs/engineering/_source/openai__speeding-up-agentic-workflows-with-websockets.md",
+    "chars": 9444,
+    "title": "Speeding up agentic workflows with WebSockets in the Responses API | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/unlocking-the-codex-harness/",
+    "slug": "unlocking-the-codex-harness",
+    "file": "system-prompts/catalogs/engineering/_source/openai__unlocking-the-codex-harness.md",
+    "chars": 17625,
+    "title": "Unlocking the Codex harness: how we built the App Server | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/unrolling-the-codex-agent-loop/",
+    "slug": "unrolling-the-codex-agent-loop",
+    "file": "system-prompts/catalogs/engineering/_source/openai__unrolling-the-codex-agent-loop.md",
+    "chars": 22890,
+    "title": "Unrolling the Codex agent loop | OpenAI",
+    "error": null
+  }
+]

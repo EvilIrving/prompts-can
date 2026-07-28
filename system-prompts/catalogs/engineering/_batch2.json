@@ -1,0 +1,74 @@
+[
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/advanced-tool-use",
+    "slug": "advanced-tool-use",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__advanced-tool-use.md",
+    "chars": 23177,
+    "title": "Introducing advanced tool use on the Claude Developer Platform \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/claude-code-best-practices",
+    "slug": "claude-code-best-practices",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__claude-code-best-practices.md",
+    "chars": 32514,
+    "title": "Best practices for Claude Code - Claude Code Docs",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    "slug": "demystifying-evals-for-ai-agents",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__demystifying-evals-for-ai-agents.md",
+    "chars": 39225,
+    "title": "Demystifying evals for AI agents \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/eval-awareness-browsecomp",
+    "slug": "eval-awareness-browsecomp",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__eval-awareness-browsecomp.md",
+    "chars": 14087,
+    "title": "Eval awareness in Claude Opus 4.6’s BrowseComp performance \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "anthropic",
+    "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+    "slug": "multi-agent-research-system",
+    "file": "system-prompts/catalogs/engineering/_source/anthropic__multi-agent-research-system.md",
+    "chars": 26160,
+    "title": "How we built our multi-agent research system \\ Anthropic",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/building-self-improving-tax-agents-with-codex/",
+    "slug": "building-self-improving-tax-agents-with-codex",
+    "file": "system-prompts/catalogs/engineering/_source/openai__building-self-improving-tax-agents-with-codex.md",
+    "chars": 16816,
+    "title": "Building self-improving tax agents with Codex | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/inside-our-in-house-data-agent/",
+    "slug": "inside-our-in-house-data-agent",
+    "file": "system-prompts/catalogs/engineering/_source/openai__inside-our-in-house-data-agent.md",
+    "chars": 16786,
+    "title": "Inside OpenAI’s in-house data agent | OpenAI",
+    "error": null
+  },
+  {
+    "company": "openai",
+    "url": "https://openai.com/index/unlocking-the-codex-harness/",
+    "slug": "unlocking-the-codex-harness",
+    "file": "system-prompts/catalogs/engineering/_source/openai__unlocking-the-codex-harness.md",
+    "chars": 17625,
+    "title": "Unlocking the Codex harness: how we built the App Server | OpenAI",
+    "error": null
+  }
+]
