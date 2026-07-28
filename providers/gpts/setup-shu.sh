@@ -1,32 +1,89 @@
 #!/usr/bin/env bash
 #Requires: bash 3.2+, curl
 #
-# setup-shu.sh — Company provider switcher for Codex / ChatGPT Desktop on macOS
 # =============================================================================
-# macOS Gatekeeper note:
-# If you got this file from someone else (download, AirDrop, WeChat, email, USB),
-# macOS may block it with "cannot verify developer". Pick one of:
-#
-#   Option A — remove quarantine flag (one-time fix):
-#     xattr -d com.apple.quarantine ./setup-shu.sh && chmod +x ./setup-shu.sh && ./setup-shu.sh install
-#
-#   Option B — run with bash directly (bypasses Gatekeeper):
-#     bash setup-shu.sh install
-#
-# Files created locally on your own machine do not have this issue.
+#  setup-shu.sh  —  公司 Codex / ChatGPT 网关切换（shu）· macOS / Linux
 # =============================================================================
-# Feature-for-feature port of setup-shu.ps1 (Windows) to macOS shell.
 #
-# .EXAMPLE
-#   ./setup-shu.sh env
-#   ./setup-shu.sh use company
-#   ./setup-shu.sh test
-#   ./setup-shu.sh use official
-#   ./setup-shu.sh backup restore
+# 【本文件即完整说明书】用任意文本编辑器打开即可阅读；不必回仓库、不必搜文档。
+#  本脚本可单独拷走使用（微信 / 网盘 / U 盘均可），不依赖仓库里其它文件。
+#  Windows 请用同目录的 setup-shu.ps1（或已 install 后的 gpts）。
 #
-# .NOTES
-#   Run as the macOS user who runs Codex. Administrator rights are not needed.
-#   Fully exit and restart ChatGPT / Codex Desktop after changing provider or API key.
+# ── 意图 ──────────────────────────────────────────────────────────────────
+#  把 Codex / ChatGPT Desktop 的 model_provider 在「官方 openai」与
+#  「公司中转 api.shu.cool」之间切换。
+#  改写的是本机配置：  ~/.codex/config.toml
+#  API Key 环境变量：  SHU_API_KEY（与 Grok 用的 groks 脚本共用同一 key）
+#
+#  company 模式会确保：
+#    model_provider = "shu"
+#    [model_providers.shu]
+#    name / base_url / env_key / wire_api / requires_openai_auth
+#
+# ── 依赖 ──────────────────────────────────────────────────────────────────
+#  - macOS 或 Linux，bash 3.2+，curl
+#  - 已安装 Codex CLI 或 ChatGPT Desktop（本脚本不负责安装 Codex）
+#  - 不需要管理员 / sudo
+#
+# ── 怎么运行 ──────────────────────────────────────────────────────────────
+#    chmod +x ./setup-shu.sh
+#    ./setup-shu.sh help
+#    ./setup-shu.sh status
+#  或:
+#    bash ./setup-shu.sh help
+#
+# ── macOS 拦截（「无法验证开发者」/ 打不开）──────────────────────────────
+#    方案 A:
+#      xattr -d com.apple.quarantine ./setup-shu.sh
+#      chmod +x ./setup-shu.sh
+#      ./setup-shu.sh help
+#    方案 B:
+#      bash ./setup-shu.sh help
+#
+# ── 推荐流程 ──────────────────────────────────────────────────────────────
+#    ./setup-shu.sh env              # 隐藏输入 SHU_API_KEY
+#    ./setup-shu.sh test
+#    ./setup-shu.sh use company
+#    然后彻底退出 ChatGPT / Codex（含托盘）再打开
+#
+#    切回官方:
+#      ./setup-shu.sh use official
+#
+# ── 可选 install ──────────────────────────────────────────────────────────
+#    ./setup-shu.sh install
+#    source ~/.zshrc
+#    gpts help
+#  install 会复制到 ~/.codex/setup-shu.sh 并设置 alias gpts=...
+#  不 install 也可始终用 ./setup-shu.sh 直接跑。
+#
+# ── 常用命令 ──────────────────────────────────────────────────────────────
+#    ./setup-shu.sh status | help
+#    ./setup-shu.sh env | env clear | test
+#    ./setup-shu.sh use company | use official
+#    ./setup-shu.sh backup list | restore | clear
+#
+# ── 改完「没生效」时 ──────────────────────────────────────────────────────
+#  1) 应用是否还在跑（托盘）→ 必须全退再开
+#  2) ./setup-shu.sh status  看 Provider 是否 shu、Key 是否 set
+#  3) ./setup-shu.sh test
+#  4) 打开 ~/.codex/config.toml 应有 model_provider = "shu" 与 [model_providers.shu]
+#  5) 新开终端后 echo $SHU_API_KEY 是否非空
+#
+# ── 常见故障 ──────────────────────────────────────────────────────────────
+#  · Permission denied → chmod +x ./setup-shu.sh  或  bash ./setup-shu.sh ...
+#  · 无法验证开发者   → xattr -d com.apple.quarantine ./setup-shu.sh
+#  · KEY not set       → ./setup-shu.sh env ；必要时 source ~/.zshrc
+#  · HTTP 401/403      → Key 错误/过期
+#  · 连不上网关        → VPN/网络；curl 测 https://api.shu.cool/v1/models
+#  · 配置锁冲突        → rm -rf ~/.codex/.setup-shu.lock 后重试
+#  · 误改想回滚        → ./setup-shu.sh backup restore
+#
+# ── 安全说明 ──────────────────────────────────────────────────────────────
+#  - 不需要管理员
+#  - SHU_API_KEY 写在用户 shell profile，本用户其它程序可读
+#  - 配置有锁、校验、备份、原子写入
+#  - 命令行再打说明: ./setup-shu.sh help
+#
 # =============================================================================
 set -euo pipefail
 
@@ -389,10 +446,16 @@ set_company_key() {
         warn "The API key may now be present in shell command history. Prefer: ./setup-shu.sh env"
     fi
 
-    [[ -n "$key" ]] || die "API Key cannot be empty."
-    [[ "$key" =~ [$'\r\n'] || "$key" == *$'\0'* ]] && die "API Key contains an invalid control character."
+    # Clipboard paste often appends CR (Windows/docs); strip before validation.
+    key="${key//$'\r'/}"
     key="${key#"${key%%[![:space:]]*}"}"  # trim leading whitespace
     key="${key%"${key##*[![:space:]]}"}"  # trim trailing whitespace
+
+    [[ -n "$key" ]] || die "API Key cannot be empty."
+    # Reject remaining control chars (e.g. embedded newline from multi-line paste).
+    if [[ "$key" =~ [[:cntrl:]] ]]; then
+        die "API Key contains an invalid control character (often from paste). Re-enter a single-line key."
+    fi
 
     if $DRY_RUN; then
         info "[DryRun] Would set $KEY_NAME for the current user."
@@ -581,54 +644,44 @@ setup_gpts_alias() {
 
 # ── Help (mirrors Show-Help) ─────────────────────────────────────────
 show_help() {
+    # bash 3.2 + UTF-8: use ${VAR} when next to multibyte characters.
     cat <<EOF
-Codex company provider setup
+================================================================
+  setup-shu.sh  v${TOOL_VERSION}  — 公司 Codex / ChatGPT 网关切换
+================================================================
+【本文件顶部有更完整的中文说明】用编辑器打开本脚本即可阅读。
+本脚本可单独拷走使用，不依赖仓库其它文件。Windows 请用 setup-shu.ps1。
 
-Install:
-  ./setup-shu.sh install             Install to ~/.codex/ and set up the gpts alias
+意图:
+  在官方 OpenAI 与公司中转 ${COMPANY_BASE_URL} 之间切换 Codex provider。
+  配置: ~/.codex/config.toml    Key: ${KEY_NAME}（与 groks 共用）
 
-Recommended onboarding:
-  gpts env                           Enter SHU_API_KEY securely (hidden input)
-  gpts test                          Verify gateway access and API key
-  gpts use company                   Switch to the company gateway
+推荐流程:
+  ./setup-shu.sh env
+  ./setup-shu.sh test
+  ./setup-shu.sh use company
+  然后彻底退出 ChatGPT/Codex（含托盘）再开
 
-Provider commands:
-  gpts use company                   Use $COMPANY_BASE_URL
-  gpts use official                  Use official OpenAI / ChatGPT authentication
-  gpts status                        Show config, key, backup and process status
+常用命令:
+  ./setup-shu.sh status | help
+  ./setup-shu.sh use company | use official
+  ./setup-shu.sh env | env clear | test
+  ./setup-shu.sh backup list|restore|clear
+  ./setup-shu.sh install          可选：装到 ~/.codex 并 alias gpts
 
-API key commands:
-  gpts env                           Secure hidden input (recommended)
-  gpts env "key"                     Direct input; may remain in shell history
-  gpts env clear                     Remove $KEY_NAME for this user
-  gpts test                          Test GET /v1/models endpoint
+故障速查:
+  Permission denied     → chmod +x ./setup-shu.sh  或  bash ./setup-shu.sh ...
+  无法验证开发者       → xattr -d com.apple.quarantine ./setup-shu.sh
+  KEY not set           → ./setup-shu.sh env
+  HTTP 401/403          → Key 错误/过期
+  连不上网关            → VPN；curl 测 ${COMPANY_BASE_URL}/models
+  配置锁                → rm -rf ~/.codex/.setup-shu.lock
+  回滚                  → ./setup-shu.sh backup restore
+  改完应用仍旧 provider → 全退托盘再开；status 看 Provider；查 config.toml
 
-Backup commands:
-  gpts backup list                   List backups
-  gpts backup restore                Restore the newest backup
-  gpts backup clear                  Confirm and delete all backups
-  gpts backup clear -Force           Delete all backups without a prompt
-
-Options:
-  -BackupLimit 3                     Keep the latest 3 backups (range: 1-100)
-  -TimeoutSec 15                     Connection-test timeout (range: 3-60)
-  -CodexHome <path>                  Override the Codex config directory
-  -Force                             Skip confirmation prompts
-  -DryRun                            Preview changes without applying
-  -NoColor                           Disable coloured output
-
-macOS Gatekeeper (if macOS blocks the script):
-  Option A — remove quarantine flag:
-    xattr -d com.apple.quarantine ./setup-shu.sh && chmod +x ./setup-shu.sh && ./setup-shu.sh install
-  Option B — run with bash directly (bypasses Gatekeeper):
-    bash setup-shu.sh install
-
-Notes:
-  - No administrator / sudo rights are required.
-  - Config changes are locked, verified, backed up and atomically replaced.
-  - No backup is created when the configuration is already up to date.
-  - Fully exit and restart ChatGPT / Codex Desktop after a change.
-  - For a permission error, run: chmod +x ./setup-shu.sh
+选项:
+  -BackupLimit 3  -TimeoutSec 15  -CodexHome <path>
+  -Force  -DryRun  -NoColor
 EOF
 }
 

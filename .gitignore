@@ -14,3 +14,7 @@ Thumbs.db
 *.key
 providers/chatgpt-desktop/chatgpt-switch/auth.*.json
 !providers/chatgpt-desktop/chatgpt-switch/shu.key.example
+
+# Python
+__pycache__/
+*.py[cod]

@@ -4,10 +4,14 @@
   setup-shu.ps1  —  公司 Codex / ChatGPT 网关切换（shu）
 ================================================================
 
-【请先阅读】本文件顶部就是完整操作说明。
+【本文件即完整说明书】可单独拷走使用，不必回仓库或上网搜文档。
   - 可以用记事本 / VS Code / 右键「编辑」打开本文件查看。
   - 不要双击「运行」本文件：双击多半用记事本打开，或窗口一闪就关，且无法传 install 等参数。
   - 不需要管理员权限。请用「平时登录 Windows、并运行 ChatGPT/Codex」的同一个用户操作。
+
+意图:
+  把 Codex / ChatGPT Desktop 在「官方 OpenAI」与「公司中转 api.shu.cool」之间切换；
+  改 ~/.codex 等价路径 %USERPROFILE%\.codex\config.toml，Key 为 SHU_API_KEY。
 
 ----------------------------------------------------------------
 一、怎么打开终端（在脚本所在文件夹里，任选一种）
@@ -76,7 +80,18 @@
      应有 model_provider = "shu" 和 [model_providers.shu]
 
 ----------------------------------------------------------------
-六、安全说明（简要）
+六、常见故障
+----------------------------------------------------------------
+  · 双击没反应 → 在脚本目录用 powershell -File .\setup-shu.ps1 help
+  · 禁止运行脚本 → -ExecutionPolicy Bypass；或 Unblock-File .\setup-shu.ps1
+  · 文件名 .ps1.txt → 改回 .ps1
+  · SHU_API_KEY 未设置 → gpts env
+  · HTTP 401/403 → Key 错误/过期
+  · 连不上网关 → VPN/网络；gpts test
+  · 改完仍官方 → 全退托盘再开；查 config.toml
+
+----------------------------------------------------------------
+七、安全说明（简要）
 ----------------------------------------------------------------
   - 从微信/网盘下载的文件可能带「Mark of the Web」；install 会尝试自动解除。
   - -ExecutionPolicy Bypass 只绕过 PowerShell 执行策略，不是关闭杀毒/AMSI。
@@ -491,10 +506,12 @@ function Set-CompanyKey {
     else {
         Write-Warn 'The API key may now be present in PowerShell command history. Prefer: gpts env'
     }
+    # Clipboard paste often appends CR (Windows/docs); strip before validation.
+    $key = ($key -replace "`r", '').Trim()
     if ([string]::IsNullOrWhiteSpace($key)) { throw 'API Key cannot be empty.' }
-    if ($key -match '[\r\n\x00]') { throw 'API Key contains an invalid control character.' }
-
-    $key = $key.Trim()
+    if ($key -match '[\x00-\x1F\x7F]') {
+        throw 'API Key contains an invalid control character (often from paste). Re-enter a single-line key.'
+    }
     [Environment]::SetEnvironmentVariable($script:KeyName, $key, 'User')
     [Environment]::SetEnvironmentVariable($script:KeyName, $key, 'Process')
     Send-EnvironmentChange
