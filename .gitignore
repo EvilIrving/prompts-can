@@ -18,3 +18,7 @@ providers/chatgpt-desktop/chatgpt-switch/auth.*.json
 # Python
 __pycache__/
 *.py[cod]
+
+# Local system-prompts archives (do not commit)
+system-prompts/catalogs/
+system-prompts/pi/system_prompts_leaks-main/
