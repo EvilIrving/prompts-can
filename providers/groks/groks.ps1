@@ -10,8 +10,8 @@
   - 不需要管理员权限。请用「平时登录 Windows、并运行 Grok Build」的同一个用户操作。
 
 意图:
-  把 Grok Build 在「官方 SpaceXAI」与「公司中转 api.shu.cool」之间切换；
-  改 %USERPROFILE%\.grok\config.toml，Key 为 SHU_API_KEY（与 gpts 共用）。
+  把 Grok Build 在「官方 SpaceXAI 订阅」与「公司中转 api.shu.cool」之间切换；
+  配置与启动模式保存在 config.toml、provider-mode，模型按分组读取环境变量 Key。
 
 ----------------------------------------------------------------
 一、怎么打开终端（在脚本所在文件夹里，任选一种）
@@ -39,7 +39,7 @@
 
   install 会：
     - 复制到  %USERPROFILE%\.grok\groks.ps1
-    - 生成     %USERPROFILE%\.grok\groks.cmd
+    - 生成     %USERPROFILE%\.grok\groks.cmd 和 grok.cmd
     - 把 .grok 加入当前用户 PATH（并尽量解除下载封锁）
     - 当前窗口一般可直接用 groks；其它已打开的终端请关掉重开
 
@@ -48,8 +48,8 @@
 ----------------------------------------------------------------
 三、推荐流程
 ----------------------------------------------------------------
-    groks env              输入公司 SHU API Key（隐藏输入，推荐）
-    groks test             测网关和 Key 是否可用
+    groks env openai       输入默认 GPT 模型分组 Key（隐藏输入，推荐）
+    groks test openai      测网关和 Key 是否可用
     groks use company      切到公司网关 https://api.shu.cool/v1
 
   然后：彻底退出 Grok Build，再重新打开。
@@ -64,7 +64,9 @@
     groks status           看当前 default model / Key / 是否在跑
     groks diagnose         路径、下载封锁、写权限、进程等排查
     groks help             打印本说明（命令行版）
-    groks env clear        删除本机用户环境变量里的 SHU_API_KEY
+    groks env openai clear 删除本机用户环境变量里的 SHU_API_KEY
+    groks env deepseek     配置 DeepSeek 分组 Key
+    groks env grok         配置 Grok 分组 Key
     groks backup list|restore|clear
 
   未 install 时，在脚本目录也可直接：
@@ -75,25 +77,25 @@
 五、改完「没生效」时先查这几条
 ----------------------------------------------------------------
   1) Grok 是否还在跑 → 必须全退再开
-  2) groks status 里 Default model 是否已是 shu、API key 是否 set
+  2) groks status 里 Provider mode 是否已是 company、API key 是否 set
   3) groks test 是否通过（网络 / Key）
   4) groks diagnose 看 Mark of the Web、config 路径、进程列表
   5) 记事本打开：  %USERPROFILE%\.grok\config.toml
-     应有 [models] default = "shu" 和 [model.shu]
+     应有 [models] default = "gpt-5.6-sol" 和完整托管模型目录
 
 ----------------------------------------------------------------
 六、安全说明（简要）
 ----------------------------------------------------------------
   - 从微信/网盘下载的文件可能带「Mark of the Web」；install 会尝试自动解除。
   - -ExecutionPolicy Bypass 只绕过 PowerShell 执行策略，不是关闭杀毒/AMSI。
-  - SHU_API_KEY 写在「当前 Windows 用户」环境变量中，本用户下其它程序也能读到。
-  - 与 gpts（Codex 切换脚本）共用同一个 SHU_API_KEY。
+  - SHU_API_KEY、SHU_DEEPSEEK_API_KEY、SHU_GROK_API_KEY 分组保存到当前用户环境变量。
+  - 三个分组的 Key 独立使用，不写入 config.toml。
   - 不要用管理员身份乱跑，以免写到错误用户目录。
 
 ----------------------------------------------------------------
 七、意图（一句话）
 ----------------------------------------------------------------
-  本脚本只改本机 Grok 配置与 SHU_API_KEY，在「官方模型」和「公司 shu 中转」
+  本脚本只改本机 Grok 配置与三个分组环境变量，在「官方模型」和「公司中转」
   之间切换。可单独拷走使用，不依赖本仓库其它文件。
 
 ----------------------------------------------------------------
@@ -107,13 +109,13 @@
   · 文件名变成 groks.ps1.txt
       → 改回 .ps1 扩展名
   · SHU_API_KEY is not set
-      → .\groks.ps1 env ；新开终端再试
+      → .\groks.ps1 env openai；新开终端再试
   · HTTP 401/403
       → Key 错误或过期；不要用官方 XAI_API_KEY 顶替公司 key
   · 连不上网关
       → 公司 VPN / 网络；浏览器或 curl 测 https://api.shu.cool/v1/models
   · 改完 Grok 还是官方
-      → 全退 Grok 再开；groks status 看 default 是否 shu；打开
+      → 全退 Grok 再开；groks status 看 default 是否 gpt-5.6-sol；打开
         %USERPROFILE%\.grok\config.toml 人工确认
   · 没有 Grok / 命令找不到 grok
       → 先装 Grok Build: irm https://x.ai/cli/install.ps1 | iex
@@ -126,8 +128,8 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\groks.ps1 install
-  groks env
-  groks test
+  groks env openai
+  groks test openai
   groks use company
 #>
 
@@ -140,6 +142,10 @@ param(
     [Parameter(Position = 1)]
     [AllowEmptyString()]
     [string]$Value,
+
+    [Parameter(Position = 2)]
+    [AllowEmptyString()]
+    [string]$ExtraValue,
 
     [string]$GrokHome = $(
         if ([string]::IsNullOrWhiteSpace($env:GROK_HOME)) {
@@ -161,23 +167,32 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $script:ConfigPath = Join-Path $GrokHome 'config.toml'
+$script:ModePath = Join-Path $GrokHome 'provider-mode'
 $script:BackupDir = Join-Path $GrokHome 'provider-switch-backups'
 $script:LockPath = Join-Path $GrokHome '.groks.lock'
-$script:KeyName = 'SHU_API_KEY'
-$script:CompanyModelKey = 'shu'
-$script:CompanyModelId = 'grok-4.5'
+$script:ModelBlockStart = '# groks-managed-catalog-start'
+$script:ModelBlockEnd = '# groks-managed-catalog-end'
+$script:OpenAIKeyName = 'SHU_API_KEY'
+$script:DeepSeekKeyName = 'SHU_DEEPSEEK_API_KEY'
+$script:KeyName = 'SHU_GROK_API_KEY'
+$script:CompanyModelKey = 'gpt-5.6-sol'
 $script:OfficialModel = 'grok-4.5'
+$script:DefaultReasoningEffort = 'high'
 $script:CompanyBaseUrl = 'https://api.shu.cool/v1'
-$script:ToolVersion = '1.0.0'
+$script:ToolVersion = '1.4.0'
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-
-# Managed keys written under [model.shu]
-$script:CompanySettings = @(
-    [pscustomobject]@{ Key = 'model'; Line = "model = `"$($script:CompanyModelId)`"" },
-    [pscustomobject]@{ Key = 'base_url'; Line = "base_url = `"$($script:CompanyBaseUrl)`"" },
-    [pscustomobject]@{ Key = 'name'; Line = 'name = "shu company"' },
-    [pscustomobject]@{ Key = 'env_key'; Line = "env_key = `"$($script:KeyName)`"" },
-    [pscustomobject]@{ Key = 'api_backend'; Line = 'api_backend = "responses"' }
+$script:CompanyModelIds = @(
+    'gpt-5.6-sol',
+    'gpt-5.6-terra',
+    'gpt-5.6-luna',
+    'gpt-5.5',
+    'gpt-5.4',
+    'deepseek-v4-pro',
+    'grok-4.5',
+    'grok-4.5-latest',
+    'grok-build-latest',
+    'grok-composer-2.5-fast',
+    'shu'
 )
 
 function Write-Ok([string]$Message) { Write-Host $Message -ForegroundColor Green }
@@ -360,46 +375,48 @@ function Get-CurrentDefault([string]$Text) {
 function Assert-ConfigStructure([string]$Text) {
     if ($Text.IndexOf([char]0) -ge 0) { throw 'config.toml contains a NUL character.' }
     [void](Get-CurrentDefault $Text)
-    $modelHeaders = @([regex]::Matches($Text, ('(?m)^\s*\[model\.' + [regex]::Escape($script:CompanyModelKey) + '\]\s*(?:#.*)?$')))
-    if ($modelHeaders.Count -gt 1) {
-        throw "config.toml contains duplicate [model.$($script:CompanyModelKey)] sections."
+    foreach ($modelId in $script:CompanyModelIds) {
+        $escaped = [regex]::Escape($modelId)
+        $modelHeaders = @([regex]::Matches(
+            $Text,
+            "(?m)^\s*\[model\.(?:`"$escaped`"|$escaped)\]\s*(?:#.*)?$"
+        ))
+        if ($modelHeaders.Count -gt 1) {
+            throw "config.toml contains duplicate [model.$modelId] sections."
+        }
     }
     $modelsHeaders = @([regex]::Matches($Text, '(?m)^\s*\[models\]\s*(?:#.*)?$'))
     if ($modelsHeaders.Count -gt 1) {
         throw 'config.toml contains duplicate [models] sections.'
     }
+    $starts = @([regex]::Matches($Text, ('(?m)^' + [regex]::Escape($script:ModelBlockStart) + '$')))
+    $ends = @([regex]::Matches($Text, ('(?m)^' + [regex]::Escape($script:ModelBlockEnd) + '$')))
+    if ($starts.Count -ne $ends.Count -or $starts.Count -gt 1) {
+        throw 'config.toml contains an incomplete groks-managed model block.'
+    }
 }
 
-function Upsert-Section {
-    param(
-        [string[]]$Lines,
-        [string]$Section,
-        [ValidateSet('set_default', 'merge_company')]
-        [string]$Mode,
-        [string]$DefaultValue = ''
-    )
-
+function Set-ModelsStringSetting(
+    [string[]]$Lines,
+    [string]$SettingName,
+    [string]$SettingValue
+) {
     $sectionStarts = @()
     for ($i = 0; $i -lt $Lines.Count; $i++) {
-        if ($Lines[$i] -match ('^\s*\[' + [regex]::Escape($Section) + '\]\s*(?:#.*)?$')) {
+        if ($Lines[$i] -match '^\s*\[models\]\s*(?:#.*)?$') {
             $sectionStarts += $i
         }
     }
     if ($sectionStarts.Count -gt 1) {
-        throw "Duplicate [$Section] sections are not supported."
+        throw 'Duplicate [models] sections are not supported.'
     }
 
     if ($sectionStarts.Count -eq 0) {
         $out = @($Lines)
         if ($out.Count -gt 0 -and $out[$out.Count - 1] -ne '') { $out += '' }
-        $out += "[$Section]"
-        if ($Mode -eq 'set_default') {
-            $out += "default = `"$DefaultValue`""
-        }
-        else {
-            foreach ($setting in $script:CompanySettings) { $out += $setting.Line }
-        }
-        return , $out
+        $out += '[models]'
+        $out += "$SettingName = `"$SettingValue`""
+        return $out
     }
 
     $start = $sectionStarts[0]
@@ -408,89 +425,248 @@ function Upsert-Section {
         if ($Lines[$i] -match '^\s*\[') { $end = $i; break }
     }
 
-    if ($Mode -eq 'set_default') {
-        $defaultLine = "default = `"$DefaultValue`""
-        $found = $false
-        $sectionBody = @()
-        if ($end -gt ($start + 1)) {
-            foreach ($line in @($Lines[($start + 1)..($end - 1)])) {
-                if ($line -match '^\s*default\s*=') {
-                    if (-not $found) {
-                        $sectionBody += $defaultLine
-                        $found = $true
-                    }
-                }
-                else {
-                    $sectionBody += $line
-                }
-            }
-        }
-        if (-not $found) {
-            $sectionBody = @($defaultLine) + $sectionBody
-        }
-
-        $prefix = @($Lines[0..$start])
-        $suffix = @()
-        if ($end -lt $Lines.Count) { $suffix = @($Lines[$end..($Lines.Count - 1)]) }
-        return , ($prefix + $sectionBody + $suffix)
-    }
-
-    # merge_company
-    $seen = @{}
+    $settingLine = "$SettingName = `"$SettingValue`""
+    $settingPattern = '^\s*' + [Regex]::Escape($SettingName) + '\s*='
+    $found = $false
     $sectionBody = @()
     if ($end -gt ($start + 1)) {
         foreach ($line in @($Lines[($start + 1)..($end - 1)])) {
-            $managed = $null
-            foreach ($setting in $script:CompanySettings) {
-                if ($line -match ("^\s*" + [regex]::Escape($setting.Key) + "\s*=")) {
-                    $managed = $setting
-                    break
+            if ($line -match $settingPattern) {
+                if (-not $found) {
+                    $sectionBody += $settingLine
+                    $found = $true
                 }
             }
-            if ($null -eq $managed) {
+            else {
                 $sectionBody += $line
-            }
-            elseif (-not $seen.ContainsKey($managed.Key)) {
-                $sectionBody += $managed.Line
-                $seen[$managed.Key] = $true
             }
         }
     }
-    foreach ($setting in $script:CompanySettings) {
-        if (-not $seen.ContainsKey($setting.Key)) { $sectionBody += $setting.Line }
-    }
+    if (-not $found) { $sectionBody += $settingLine }
 
     $prefix = @($Lines[0..$start])
     $suffix = @()
     if ($end -lt $Lines.Count) { $suffix = @($Lines[$end..($Lines.Count - 1)]) }
-    return , ($prefix + $sectionBody + $suffix)
+    return ($prefix + $sectionBody + $suffix)
+}
+
+function Set-DefaultModel([string[]]$Lines, [string]$DefaultValue) {
+    $result = @(Set-ModelsStringSetting `
+        -Lines $Lines `
+        -SettingName 'default' `
+        -SettingValue $DefaultValue)
+    return $result
+}
+
+function Set-DefaultReasoningEffort([string[]]$Lines) {
+    $result = @(Set-ModelsStringSetting `
+        -Lines $Lines `
+        -SettingName 'default_reasoning_effort' `
+        -SettingValue $script:DefaultReasoningEffort)
+    return $result
+}
+
+function Remove-ManagedModelBlock([string[]]$Lines) {
+    $start = -1
+    $end = -1
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($Lines[$i] -eq $script:ModelBlockStart) { $start = $i }
+        if ($Lines[$i] -eq $script:ModelBlockEnd) { $end = $i }
+    }
+    if ($start -lt 0 -and $end -lt 0) { return @($Lines) }
+    if ($start -lt 0 -or $end -le $start) { throw 'Invalid groks-managed model block.' }
+
+    $out = @()
+    if ($start -gt 0) { $out += @($Lines[0..($start - 1)]) }
+    if ($end -lt ($Lines.Count - 1)) { $out += @($Lines[($end + 1)..($Lines.Count - 1)]) }
+    while ($out.Count -gt 0 -and $out[$out.Count - 1] -eq '') {
+        if ($out.Count -eq 1) { return @() }
+        $out = @($out[0..($out.Count - 2)])
+    }
+    while ($out.Count -gt 0 -and $out[0] -eq '') {
+        if ($out.Count -eq 1) { return @() }
+        $out = @($out[1..($out.Count - 1)])
+    }
+    return $out
+}
+
+function Test-CompanyModelHeader([string]$Line) {
+    $compact = ($Line -replace '\s', '') -replace '"', ''
+    foreach ($modelId in $script:CompanyModelIds) {
+        if ($compact -eq "[model.$modelId]") { return $true }
+    }
+    return $false
+}
+
+function Remove-CompanyModelSections([string[]]$Lines) {
+    $out = @()
+    $skipping = $false
+    foreach ($line in $Lines) {
+        if ($line -match '^\s*\[') {
+            if (Test-CompanyModelHeader $line) {
+                $skipping = $true
+                continue
+            }
+            $skipping = $false
+        }
+        if (-not $skipping) { $out += $line }
+    }
+    while ($out.Count -gt 0 -and $out[$out.Count - 1] -eq '') {
+        if ($out.Count -eq 1) { return @() }
+        $out = @($out[0..($out.Count - 2)])
+    }
+    return $out
+}
+
+function Add-ManagedCompanyModelBlock([string[]]$Lines) {
+    $out = @($Lines)
+    if ($out.Count -gt 0) { $out += '' }
+    $out += @(
+        $script:ModelBlockStart
+        '[model."gpt-5.6-sol"]'
+        'model = "gpt-5.6-sol"'
+        'name = "GPT-5.6 Sol"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:OpenAIKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1050000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
+        ''
+        '[model."gpt-5.6-terra"]'
+        'model = "gpt-5.6-terra"'
+        'name = "GPT-5.6 Terra"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:OpenAIKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1050000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
+        ''
+        '[model."gpt-5.6-luna"]'
+        'model = "gpt-5.6-luna"'
+        'name = "GPT-5.6 Luna"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:OpenAIKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1050000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
+        ''
+        '[model."gpt-5.5"]'
+        'model = "gpt-5.5"'
+        'name = "GPT-5.5"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:OpenAIKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1050000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh"]'
+        ''
+        '[model."gpt-5.4"]'
+        'model = "gpt-5.4"'
+        'name = "GPT-5.4"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:OpenAIKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1050000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh"]'
+        ''
+        '[model.deepseek-v4-pro]'
+        'model = "deepseek-v4-pro"'
+        'name = "DeepSeek V4 Pro"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:DeepSeekKeyName)`""
+        'api_backend = "responses"'
+        'context_window = 1000000'
+        'max_completion_tokens = 384000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
+        ''
+        '[model."grok-4.5"]'
+        'model = "grok-4.5"'
+        'name = "Grok 4.5"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:KeyName)`""
+        'api_backend = "responses"'
+        'context_window = 500000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high"]'
+        ''
+        '[model."grok-4.5-latest"]'
+        'model = "grok-4.5-latest"'
+        'name = "Grok 4.5 Latest"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:KeyName)`""
+        'api_backend = "responses"'
+        'context_window = 500000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high"]'
+        ''
+        '[model.grok-build-latest]'
+        'model = "grok-build-latest"'
+        'name = "Grok Build Latest"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:KeyName)`""
+        'api_backend = "responses"'
+        'context_window = 256000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high"]'
+        ''
+        '[model."grok-composer-2.5-fast"]'
+        'model = "grok-composer-2.5-fast"'
+        'name = "Grok Composer 2.5 Fast"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$($script:KeyName)`""
+        'api_backend = "responses"'
+        'context_window = 500000'
+        'max_completion_tokens = 128000'
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
+        $script:ModelBlockEnd
+    )
+    return $out
 }
 
 function Set-ManagedConfig([string]$Text, [string]$Mode) {
-    # Mode: company | official
     Assert-ConfigStructure $Text
     $lines = @(Get-TomlLines $Text)
-
-    $lines = @(Upsert-Section -Lines $lines -Section "model.$($script:CompanyModelKey)" -Mode merge_company)
+    $lines = @(Remove-ManagedModelBlock $lines)
+    $lines = @(Remove-CompanyModelSections $lines)
     if ($Mode -eq 'company') {
-        $lines = @(Upsert-Section -Lines $lines -Section 'models' -Mode set_default -DefaultValue $script:CompanyModelKey)
+        $lines = @(Add-ManagedCompanyModelBlock $lines)
+        $defaultModel = $script:CompanyModelKey
     }
     else {
-        $lines = @(Upsert-Section -Lines $lines -Section 'models' -Mode set_default -DefaultValue $script:OfficialModel)
+        $defaultModel = $script:OfficialModel
     }
+    $lines = @(Set-DefaultModel -Lines $lines -DefaultValue $defaultModel)
+    $lines = @(Set-DefaultReasoningEffort -Lines $lines)
 
     $result = ($lines -join [Environment]::NewLine).TrimEnd() + [Environment]::NewLine
     Assert-ConfigStructure $result
     $verified = Get-CurrentDefault $result
-    if ($Mode -eq 'company') {
-        if ($verified -ne $script:CompanyModelKey) {
-            throw "Default model verification failed before writing config.toml (got: $verified)."
-        }
-    }
-    else {
-        if ($verified -ne $script:OfficialModel) {
-            throw "Default model verification failed before writing config.toml (got: $verified)."
-        }
+    if ($verified -ne $defaultModel) {
+        throw "Default model verification failed before writing config.toml (got: $verified)."
     }
     return $result
 }
@@ -525,7 +701,7 @@ function Write-ConfigAtomic([string]$Text) {
     }
 }
 
-function Set-ProviderMode([string]$Mode) {
+function Set-ProviderConfig([string]$Mode) {
     Invoke-WithConfigLock {
         $current = Get-ConfigText
         $updated = Set-ManagedConfig $current $Mode
@@ -536,6 +712,66 @@ function Set-ProviderMode([string]$Mode) {
         $backup = Write-ConfigAtomic $updated
         if ($backup) { Write-Info "Backup: $backup" }
     }
+}
+
+function Get-ProviderMode {
+    $text = Get-ConfigText
+    $default = Get-CurrentDefault $text
+    if (
+        $default -eq $script:CompanyModelKey -and
+        $text -match ('(?m)^' + [regex]::Escape($script:ModelBlockStart) + '$')
+    ) {
+        return 'company'
+    }
+    return 'official'
+}
+
+function Write-ProviderMode([string]$Mode) {
+    if ($Mode -notin @('company', 'official')) { throw "Invalid provider mode: $Mode" }
+    Ensure-GrokHome
+    $temp = Join-Path $GrokHome ('.provider-mode.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [System.IO.File]::WriteAllText($temp, $Mode + [Environment]::NewLine, $script:Utf8NoBom)
+        Move-Item -LiteralPath $temp -Destination $script:ModePath -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+    }
+}
+
+function Get-KeyGroup([string]$Group) {
+    switch (([string]$Group).Trim().ToLowerInvariant()) {
+        { $_ -in @('', 'openai') } {
+            return [pscustomobject]@{
+                Name = 'OpenAI'
+                KeyName = $script:OpenAIKeyName
+                ModelId = $script:CompanyModelKey
+            }
+        }
+        'deepseek' {
+            return [pscustomobject]@{
+                Name = 'DeepSeek'
+                KeyName = $script:DeepSeekKeyName
+                ModelId = 'deepseek-v4-pro'
+            }
+        }
+        'grok' {
+            return [pscustomobject]@{
+                Name = 'Grok'
+                KeyName = $script:KeyName
+                ModelId = 'grok-4.5'
+            }
+        }
+        default { throw "Unknown key group: $Group. Use openai, deepseek, or grok." }
+    }
+}
+
+function Get-CompanyKey([string]$KeyName) {
+    $key = [Environment]::GetEnvironmentVariable($KeyName, 'Process')
+    if ([string]::IsNullOrWhiteSpace($key)) {
+        $key = [Environment]::GetEnvironmentVariable($KeyName, 'User')
+    }
+    return $key
 }
 
 function ConvertFrom-SecureValue([Security.SecureString]$SecureValue) {
@@ -571,18 +807,25 @@ function Show-RestartWarning {
 }
 
 function Set-CompanyKey {
-    if (([string]$Value).ToLowerInvariant() -eq 'clear') {
-        [Environment]::SetEnvironmentVariable($script:KeyName, $null, 'User')
-        [Environment]::SetEnvironmentVariable($script:KeyName, $null, 'Process')
+    $groupName = ([string]$Value).ToLowerInvariant()
+    $action = [string]$ExtraValue
+    if ($groupName -eq 'clear') {
+        $groupName = 'openai'
+        $action = 'clear'
+    }
+    $group = Get-KeyGroup $groupName
+    if ($action.ToLowerInvariant() -eq 'clear') {
+        [Environment]::SetEnvironmentVariable($group.KeyName, $null, 'User')
+        [Environment]::SetEnvironmentVariable($group.KeyName, $null, 'Process')
         Send-EnvironmentChange
-        Write-Ok "$($script:KeyName) was removed for the current user and process."
+        Write-Ok "$($group.KeyName) was removed for the current user and process."
         Show-RestartWarning -Context 'API key'
         return
     }
 
-    $key = $Value
+    $key = $action
     if ([string]::IsNullOrWhiteSpace($key)) {
-        $secureKey = Read-Host 'Enter SHU API Key (input is hidden)' -AsSecureString
+        $secureKey = Read-Host "Enter SHU $($group.Name) API Key (input is hidden)" -AsSecureString
         $key = ConvertFrom-SecureValue $secureKey
     }
     else {
@@ -594,11 +837,11 @@ function Set-CompanyKey {
     if ($key -match '[\x00-\x1F\x7F]') {
         throw 'API Key contains an invalid control character (often from paste). Re-enter a single-line key.'
     }
-    [Environment]::SetEnvironmentVariable($script:KeyName, $key, 'User')
-    [Environment]::SetEnvironmentVariable($script:KeyName, $key, 'Process')
+    [Environment]::SetEnvironmentVariable($group.KeyName, $key, 'User')
+    [Environment]::SetEnvironmentVariable($group.KeyName, $key, 'Process')
     Send-EnvironmentChange
-    Write-Ok "$($script:KeyName) is set for the current Windows user and this process."
-    Write-Info 'This is the same key used by gpts (Codex). One key covers both tools.'
+    Write-Ok "$($group.KeyName) is set for the current Windows user and this process."
+    Write-Info "This key is dedicated to the $($group.Name) model group."
     Write-Warn 'The user environment variable is readable by programs running as this Windows user.'
     Show-RestartWarning -Context 'API key'
 }
@@ -606,47 +849,41 @@ function Set-CompanyKey {
 function Show-Status {
     $text = Get-ConfigText
     $default = Get-CurrentDefault $text
-    $userKeySet = -not [string]::IsNullOrWhiteSpace(
-        [Environment]::GetEnvironmentVariable($script:KeyName, 'User')
-    )
-    $processKeySet = -not [string]::IsNullOrWhiteSpace(
-        [Environment]::GetEnvironmentVariable($script:KeyName, 'Process')
-    )
-    $companyBlock = [regex]::IsMatch(
-        $text,
-        ('(?m)^\s*\[model\.' + [regex]::Escape($script:CompanyModelKey) + '\]\s*(?:#.*)?$')
-    )
     $running = Get-RunningGrokProcesses
-    $modeLabel = if ($default -eq $script:CompanyModelKey) { 'company' } else { 'official' }
+    $modeLabel = Get-ProviderMode
 
     Write-Host ''
     Write-Host '===== Grok provider status ====='
     Write-Host "Tool version     : $($script:ToolVersion)"
     Write-Host "Config           : $($script:ConfigPath)"
-    Write-Host "Default model    : $default ($modeLabel)"
-    Write-Host "Company config   : $(if ($companyBlock) { 'installed' } else { 'not installed' })"
-    Write-Host "API key (User)   : $(if ($userKeySet) { 'set' } else { 'not set' })"
-    Write-Host "API key (Process): $(if ($processKeySet) { 'set' } else { 'not set' })"
+    Write-Host "Provider mode    : $modeLabel"
+    Write-Host "Default model    : $default"
+    foreach ($groupName in @('openai', 'deepseek', 'grok')) {
+        $group = Get-KeyGroup $groupName
+        $isSet = -not [string]::IsNullOrWhiteSpace((Get-CompanyKey $group.KeyName))
+        Write-Host ("{0,-17}: {1}" -f "$($group.Name) key", $(if ($isSet) { 'set' } else { 'not set' }))
+    }
     Write-Host "Gateway          : $($script:CompanyBaseUrl)"
     Write-Host "Backups          : $((Get-BackupFiles).Count) / $BackupLimit retained"
     Write-Host "Running app      : $(if ($running.Count -gt 0) { 'yes' } else { 'no' })"
     Write-Host ''
 
-    if ($default -eq $script:CompanyModelKey -and -not $userKeySet) {
-        Write-Warn "Company model is selected, but $($script:KeyName) is missing."
+    if (
+        $modeLabel -eq 'company' -and
+        [string]::IsNullOrWhiteSpace((Get-CompanyKey $script:OpenAIKeyName))
+    ) {
+        Write-Warn "Company model is selected, but $($script:OpenAIKeyName) is missing."
     }
-    if ($running.Count -gt 0 -and $default -eq $script:CompanyModelKey) {
+    if ($running.Count -gt 0 -and $modeLabel -eq 'company') {
         Write-Warn 'Grok is still running — quit fully and restart or changes may not appear.'
     }
 }
 
 function Test-CompanyConnection {
-    $key = [Environment]::GetEnvironmentVariable($script:KeyName, 'User')
+    $group = Get-KeyGroup $Value
+    $key = Get-CompanyKey $group.KeyName
     if ([string]::IsNullOrWhiteSpace($key)) {
-        $key = [Environment]::GetEnvironmentVariable($script:KeyName, 'Process')
-    }
-    if ([string]::IsNullOrWhiteSpace($key)) {
-        throw 'SHU_API_KEY is not set. Run: groks env   (or: .\groks.ps1 env)'
+        throw "$($group.KeyName) is not set. Run: groks env $(([string]$Value).ToLowerInvariant())"
     }
     $uri = $script:CompanyBaseUrl.TrimEnd('/') + '/models'
     Write-Info "Testing company gateway: $uri"
@@ -655,7 +892,10 @@ function Test-CompanyConnection {
             Authorization = "Bearer $key"
             Accept = 'application/json'
         } -TimeoutSec $TimeoutSec -UseBasicParsing
-        Write-Ok "Company gateway is reachable and accepted the API key (HTTP $($response.StatusCode))."
+        if ($response.Content -notmatch ('"id"\s*:\s*"' + [regex]::Escape($group.ModelId) + '"')) {
+            throw "Company gateway accepted the API key, but this key cannot access $($group.ModelId)."
+        }
+        Write-Ok "Company gateway accepted the $($group.Name) key and exposes $($group.ModelId) (HTTP $($response.StatusCode))."
     }
     catch {
         $statusCode = $null
@@ -676,35 +916,46 @@ function Ensure-GrokHomeOnUserPath {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($null -eq $userPath) { $userPath = '' }
 
-    if (-not (Test-PathListContains $userPath $homeFull)) {
-        $newPath = if ($userPath.Trim().TrimEnd(';')) {
-            "$($userPath.Trim().TrimEnd(';'));$homeFull"
+    $userParts = @($userPath -split ';' | Where-Object {
+        if ([string]::IsNullOrWhiteSpace($_)) { return $false }
+        try {
+            [System.IO.Path]::GetFullPath($_.Trim()).TrimEnd('\') -ne $homeFull
         }
-        else {
-            $homeFull
-        }
+        catch { $true }
+    })
+    $newPath = (@($homeFull) + $userParts) -join ';'
+    if ($newPath -ne $userPath) {
         [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
         Send-EnvironmentChange
-        Write-Ok "Added to user PATH: $homeFull"
+        Write-Ok "Moved to the front of user PATH: $homeFull"
     }
     else {
-        Write-Info "User PATH already contains: $homeFull"
+        Write-Info "User PATH already starts with: $homeFull"
     }
 
-    if (-not (Test-PathListContains $env:Path $homeFull)) {
-        $env:Path = if ($env:Path -and $env:Path.TrimEnd(';')) {
-            "$($env:Path.TrimEnd(';'));$homeFull"
+    $processParts = @($env:Path -split ';' | Where-Object {
+        if ([string]::IsNullOrWhiteSpace($_)) { return $false }
+        try {
+            [System.IO.Path]::GetFullPath($_.Trim()).TrimEnd('\') -ne $homeFull
         }
-        else {
-            $homeFull
-        }
-    }
+        catch { $true }
+    })
+    $env:Path = (@($homeFull) + $processParts) -join ';'
 }
 
 function New-GroksWrapper([string]$WrapperPath) {
     $content = @"
 @echo off
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0groks.ps1" %*
+"@
+    [System.IO.File]::WriteAllText($WrapperPath, $content, [System.Text.Encoding]::ASCII)
+}
+
+function New-GrokWrapper([string]$WrapperPath) {
+    $content = @"
+@echo off
+"%~dp0bin\grok.exe" %*
+exit /b %ERRORLEVEL%
 "@
     [System.IO.File]::WriteAllText($WrapperPath, $content, [System.Text.Encoding]::ASCII)
 }
@@ -726,20 +977,22 @@ function Do-Install {
     }
 
     $targetPath = Join-Path $GrokHome 'groks.ps1'
-    $wrapperPath = Join-Path $GrokHome 'groks.cmd'
+    $groksWrapperPath = Join-Path $GrokHome 'groks.cmd'
+    $grokWrapperPath = Join-Path $GrokHome 'grok.cmd'
 
     if (Test-Path -LiteralPath $targetPath) {
         $targetResolved = Resolve-Path -LiteralPath $targetPath -ErrorAction SilentlyContinue
         $sourceResolved = Resolve-Path -LiteralPath $sourcePath -ErrorAction SilentlyContinue
         if ($targetResolved -and $sourceResolved -and $targetResolved.Path -eq $sourceResolved.Path) {
             Write-Info "Already installed at $targetPath."
-            New-GroksWrapper $wrapperPath
+            New-GroksWrapper $groksWrapperPath
+            New-GrokWrapper $grokWrapperPath
             if (Clear-MarkOfTheWeb $targetPath) {
                 Write-Ok "Removed download block from installed script: $targetPath"
             }
             Ensure-GrokHomeOnUserPath
             Write-Warn 'Already open terminals may need to be reopened before groks is found.'
-            Write-Info 'Next: groks env  ->  groks test  ->  groks use company  -> quit Grok fully'
+            Write-Info 'Next: groks env openai  ->  groks test openai  ->  groks use company  -> quit Grok fully'
             return
         }
     }
@@ -750,20 +1003,22 @@ function Do-Install {
         Write-Ok "Removed download block from installed script: $targetPath"
     }
 
-    New-GroksWrapper $wrapperPath
+    New-GroksWrapper $groksWrapperPath
+    New-GrokWrapper $grokWrapperPath
     Ensure-GrokHomeOnUserPath
 
     Write-Ok "Installed: $targetPath"
-    Write-Ok "Wrapper:   $wrapperPath"
+    Write-Ok "Wrappers:  $groksWrapperPath, $grokWrapperPath"
     Write-Warn 'Already open terminals may need to be reopened before groks is found.'
     Write-Info 'In this shell you can run: groks help'
-    Write-Info 'Next: groks env  ->  groks test  ->  groks use company  -> quit Grok fully'
+    Write-Info 'Next: groks env openai  ->  groks test openai  ->  groks use company  -> quit Grok fully'
 }
 
 function Do-Diagnose {
     $sourcePath = Get-ScriptSourcePath
     $installedScript = Join-Path $GrokHome 'groks.ps1'
-    $wrapperPath = Join-Path $GrokHome 'groks.cmd'
+    $groksWrapperPath = Join-Path $GrokHome 'groks.cmd'
+    $grokWrapperPath = Join-Path $GrokHome 'grok.cmd'
     $homeFull = try { [System.IO.Path]::GetFullPath($GrokHome).TrimEnd('\') } catch { $GrokHome }
 
     Write-Host ''
@@ -826,9 +1081,12 @@ function Do-Diagnose {
         if ($exists) {
             $content = [System.IO.File]::ReadAllText($ac.Path)
             $def = if ($content -match '(?m)^\s*default\s*=\s*"([^"]+)"') { $Matches[1] } else { '(not found in first match)' }
-            $hasShu = [regex]::IsMatch($content, '(?m)^\s*\[model\.shu\]\s*(?:#.*)?$')
+            $hasCompanyModel = [regex]::IsMatch(
+                $content,
+                '(?m)^\s*\[model\.(?:"grok-4\.5"|grok-4\.5)\]\s*(?:#.*)?$'
+            )
             Write-Host "    -> default (first match) = $def"
-            Write-Host "    -> [model.shu] = $(if ($hasShu) { 'present' } else { 'absent' })"
+            Write-Host "    -> [model.grok-4.5] = $(if ($hasCompanyModel) { 'present' } else { 'absent' })"
         }
     }
 
@@ -836,9 +1094,12 @@ function Do-Diagnose {
     Write-Host ''
     Write-Host '--- Environment ---'
     Write-Host "  GROK_HOME               : $(if ($env:GROK_HOME) { $env:GROK_HOME } else { '(not set)' })"
-    Write-Host "  SHU_API_KEY (User)      : $(if ([Environment]::GetEnvironmentVariable('SHU_API_KEY', 'User')) { 'set' } else { 'not set' })"
+    Write-Host "  SHU_API_KEY (User)      : $(if ([Environment]::GetEnvironmentVariable($script:OpenAIKeyName, 'User')) { 'set' } else { 'not set' })"
+    Write-Host "  SHU_DEEPSEEK_API_KEY    : $(if ([Environment]::GetEnvironmentVariable($script:DeepSeekKeyName, 'User')) { 'set' } else { 'not set' })"
+    Write-Host "  SHU_GROK_API_KEY (User) : $(if ([Environment]::GetEnvironmentVariable($script:KeyName, 'User')) { 'set' } else { 'not set' })"
     Write-Host "  User PATH has GrokHome  : $(if (Test-PathListContains $userPath $homeFull) { 'yes' } else { 'no' })"
-    Write-Host "  groks.cmd               : $(if (Test-Path -LiteralPath $wrapperPath) { $wrapperPath } else { '(missing — run install if you want PATH)' })"
+    Write-Host "  groks.cmd               : $(if (Test-Path -LiteralPath $groksWrapperPath) { $groksWrapperPath } else { '(missing - run install)' })"
+    Write-Host "  grok.cmd                : $(if (Test-Path -LiteralPath $grokWrapperPath) { $grokWrapperPath } else { '(missing - run install)' })"
     Write-Host "  ExecutionPolicy         : $(Get-ExecutionPolicy)"
     Write-Host ''
     Write-Host 'If disk looks correct but Grok does not: full quit + restart, then groks test.'
@@ -904,37 +1165,38 @@ function Show-Help {
 
 不 install 也可以直接用仓库里的脚本:
   powershell -ExecutionPolicy Bypass -File .\groks.ps1 status
-  powershell -ExecutionPolicy Bypass -File .\groks.ps1 env
+  powershell -ExecutionPolicy Bypass -File .\groks.ps1 env openai
   powershell -ExecutionPolicy Bypass -File .\groks.ps1 use company
 
 推荐顺序:
-  groks env              输入 SHU API Key（隐藏输入；与 gpts 共用）
-  groks test             测网关
+  groks env openai       输入 SHU_API_KEY（默认 GPT 分组）
+  groks test openai      测网关与 gpt-5.6-sol 权限
   groks use company      切公司网关
-  然后彻底退出 Grok 再打开
+  然后彻底退出 Grok，新终端直接运行 grok
 
 其它命令:
-  groks use official     切回官方 grok-4.5（grok login / XAI_API_KEY）
+  groks use official     切回官方 grok-4.5（使用 grok login 订阅）
   groks status           状态
   groks diagnose         排查（下载封锁 / 路径 / 进程）
-  groks env clear        删除 Key
+  groks env [openai|deepseek|grok] [clear]
+  groks test [openai|deepseek|grok]
   groks backup list|restore|clear
 
 company 模式写入 %USERPROFILE%\.grok\config.toml:
   [models]
-  default = "shu"
+  default = "gpt-5.6-sol"
 
-  [model.shu]
-  model = "grok-4.5"
+  [model."gpt-5.6-sol"]
+  model = "gpt-5.6-sol"
   base_url = "https://api.shu.cool/v1"
-  name = "shu company"
   env_key = "SHU_API_KEY"
   api_backend = "responses"
 
 改完没生效:
   1) 彻底退出 Grok 再开
   2) groks status / groks diagnose
-  3) 看 config.toml 是否 default = "shu"
+  3) company 应为 default = "gpt-5.6-sol"
+  4) official 应为 default = "grok-4.5" 且无托管模型目录
 
 说明:
   - Grok Build 支持 Windows：官方可用 irm https://x.ai/cli/install.ps1 | iex
@@ -955,16 +1217,16 @@ switch ($Command.ToLowerInvariant()) {
     'use' {
         switch (([string]$Value).ToLowerInvariant()) {
             'company' {
-                $userKey = [Environment]::GetEnvironmentVariable($script:KeyName, 'User')
-                $procKey = [Environment]::GetEnvironmentVariable($script:KeyName, 'Process')
-                if ([string]::IsNullOrWhiteSpace($userKey) -and [string]::IsNullOrWhiteSpace($procKey)) {
-                    throw 'SHU_API_KEY is not set. Run: groks env'
+                if ([string]::IsNullOrWhiteSpace((Get-CompanyKey $script:OpenAIKeyName))) {
+                    throw "$($script:OpenAIKeyName) is not set. Run: groks env openai"
                 }
-                Set-ProviderMode 'company'
-                Write-Ok "Grok is configured to use the company gateway ($($script:CompanyModelKey) -> $($script:CompanyModelId))."
+                Set-ProviderConfig 'company'
+                Write-ProviderMode 'company'
+                Write-Ok "Grok is configured to use the company gateway ($($script:CompanyModelKey))."
             }
             'official' {
-                Set-ProviderMode 'official'
+                Set-ProviderConfig 'official'
+                Write-ProviderMode 'official'
                 Write-Ok "Grok is configured to use official SpaceXAI models ($($script:OfficialModel))."
                 Write-Info 'Sign in with: grok login   (or set XAI_API_KEY).'
             }

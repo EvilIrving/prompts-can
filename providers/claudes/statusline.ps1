@@ -12,7 +12,7 @@
 #   - 无需 jq（用 ConvertFrom-Json）
 #
 # 安装:
-#   复制到 Claude Code 配置的 statusLine 脚本路径，保证可被 pwsh/powershell 执行
+#   由同目录 claudes.ps1 install 复制到 %USERPROFILE%\.claude\statusline.ps1
 #
 # 自测（PowerShell）:
 #   '{"model":{"display_name":"t"},"workspace":{"current_dir":"C:\\x"},"context_window":{"context_window_size":100,"current_usage":{"input_tokens":10}}}' | powershell -File .\statusline.ps1
@@ -58,32 +58,31 @@ $dirName = if ($data.workspace.current_dir) {
 $outputTokens = $data.context_window.current_usage.output_tokens
 
 # Rate limits
-$fivePct  = [math]::Round($data.rate_limits.five_hour.used_percentage)
-$fiveReset  = $data.rate_limits.five_hour.resets_at
+$fivePct = [math]::Round($data.rate_limits.five_hour.used_percentage)
+$fiveReset = $data.rate_limits.five_hour.resets_at
 $sevenPct = [math]::Round($data.rate_limits.seven_day.used_percentage)
 $sevenReset = $data.rate_limits.seven_day.resets_at
 
-# ---- Colors ----
+# Colors
 $e = [char]27
-$RESET   = "${e}[0m"
-$DIM     = "${e}[2m"
-$GREEN   = "${e}[32m"
-$YELLOW  = "${e}[33m"
-$RED     = "${e}[31m"
-$BLUE    = "${e}[94m"
+$RESET = "${e}[0m"
+$DIM = "${e}[2m"
+$GREEN = "${e}[32m"
+$YELLOW = "${e}[33m"
+$RED = "${e}[31m"
+$BLUE = "${e}[94m"
 $MAGENTA = "${e}[95m"
-$CYAN    = "${e}[36m"
+$CYAN = "${e}[36m"
 
-# ---- format_reset ----
 function Format-Reset($timestamp) {
     if (-not $timestamp) { return '' }
     $epoch = ([DateTimeOffset]$timestamp).ToUnixTimeSeconds()
-    $now   = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    $diff  = $epoch - $now
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $diff = $epoch - $now
     if ($diff -le 0) { return '' }
-    $mins  = [math]::Floor($diff / 60)
+    $mins = [math]::Floor($diff / 60)
     $hours = [math]::Floor($mins / 60)
-    $days  = [math]::Floor($hours / 24)
+    $days = [math]::Floor($hours / 24)
     if ($days -ge 1) {
         return "{0}d{1}h" -f $days, ($hours % 24)
     } elseif ($hours -ge 1) {
@@ -93,22 +92,18 @@ function Format-Reset($timestamp) {
     }
 }
 
-# ---- usage_color ----
 function Usage-Color($pct) {
     if ($pct -ge 90) { return $RED }
     elseif ($pct -ge 70) { return $MAGENTA }
     else { return $BLUE }
 }
 
-# ---- Build parts ----
 $parts = @()
 
-# Dir
 if ($dirName) {
     $parts += "${CYAN}${dirName}${RESET}"
 }
 
-# Git branch
 $branch = ''
 try {
     $wd = $data.workspace.current_dir
@@ -123,18 +118,15 @@ if ($branch) {
     $parts += "${YELLOW}${branch}${RESET}"
 }
 
-# Model
 if ($modelName) {
     $parts += "${DIM}${modelName}${RESET}"
 }
 
-# Context %
 if ($ctxPct -ge 85) { $ctxColor = $RED }
 elseif ($ctxPct -ge 70) { $ctxColor = $YELLOW }
 else { $ctxColor = $GREEN }
 $parts += "${DIM}Ctx${RESET} ${ctxColor}${ctxPct}%${RESET}"
 
-# Speed (cached)
 $speedCache = Join-Path $env:TEMP '.claude-statusline-speed'
 $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 if ($outputTokens -gt 0) {
@@ -142,7 +134,7 @@ if ($outputTokens -gt 0) {
     if (Test-Path $speedCache) {
         $prev = Get-Content $speedCache -Raw
         $parts2 = $prev -split "`t"
-        $prevOut  = [double]$parts2[0]
+        $prevOut = [double]$parts2[0]
         $prevTime = [double]$parts2[1]
         $prevSpeed = $parts2[2]
         $deltaTokens = $outputTokens - $prevOut
@@ -157,7 +149,6 @@ if ($outputTokens -gt 0) {
     "$outputTokens`t$nowMs`t$prevSpeed" | Set-Content $speedCache -NoNewline
 }
 
-# 5h
 if ($null -ne $fivePct -and $fivePct -gt 0) {
     $color = Usage-Color $fivePct
     $resetStr = Format-Reset $fiveReset
@@ -168,7 +159,6 @@ if ($null -ne $fivePct -and $fivePct -gt 0) {
     }
 }
 
-# 7d
 if ($null -ne $sevenPct -and $sevenPct -gt 0) {
     $color = Usage-Color $sevenPct
     $resetStr = Format-Reset $sevenReset
@@ -179,5 +169,4 @@ if ($null -ne $sevenPct -and $sevenPct -gt 0) {
     }
 }
 
-# ---- Output ----
 Write-Host ($parts -join ' | ')

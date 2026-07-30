@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 ================================================================
-  setup-shu.ps1  —  公司 Codex / ChatGPT 网关切换（shu）
+  gpts.ps1  —  公司 Codex / ChatGPT 网关切换（shu）
 ================================================================
 
 【本文件即完整说明书】可单独拷走使用，不必回仓库或上网搜文档。
@@ -26,19 +26,19 @@
 ----------------------------------------------------------------
 二、首次安装（微信 / 网盘 / 浏览器下载后）
 ----------------------------------------------------------------
-  下载后若文件名变成 setup-shu.ps1.txt，先改回 setup-shu.ps1。
+  下载后若文件名变成 gpts.ps1.txt，先改回 gpts.ps1。
 
   在「本文件所在文件夹」的 PowerShell 里执行（整行复制）：
 
-    powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 install
+    powershell -ExecutionPolicy Bypass -File .\gpts.ps1 install
 
   若提示被阻止，可先解除下载标记再装：
 
-    Unblock-File .\setup-shu.ps1
-    powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 install
+    Unblock-File .\gpts.ps1
+    powershell -ExecutionPolicy Bypass -File .\gpts.ps1 install
 
   install 会：
-    - 复制到  %USERPROFILE%\.codex\setup-shu.ps1
+    - 复制到  %USERPROFILE%\.codex\gpts.ps1
     - 生成     %USERPROFILE%\.codex\gpts.cmd
     - 把 .codex 加入当前用户 PATH（并尽量解除下载封锁）
     - 当前窗口一般可直接用 gpts；其它已打开的终端请关掉重开
@@ -53,6 +53,9 @@
   然后：彻底退出 ChatGPT / Codex（任务栏右下角托盘也要退），再重新打开应用。
   只关窗口不够。磁盘上的配置/环境变量，正在运行的桌面端不会自动热加载。
 
+  也可在 PowerShell 中为当前用户永久设置 Key：
+    [Environment]::SetEnvironmentVariable('SHU_API_KEY', '你的 Key', 'User')
+
   切回官方：
     gpts use official
 
@@ -66,8 +69,8 @@
     gpts backup list|restore|clear
 
   未 install 时，在脚本目录也可直接：
-    powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 status
-    powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 use company
+    powershell -ExecutionPolicy Bypass -File .\gpts.ps1 status
+    powershell -ExecutionPolicy Bypass -File .\gpts.ps1 use company
 
 ----------------------------------------------------------------
 五、改完「没生效」时先查这几条
@@ -82,8 +85,8 @@
 ----------------------------------------------------------------
 六、常见故障
 ----------------------------------------------------------------
-  · 双击没反应 → 在脚本目录用 powershell -File .\setup-shu.ps1 help
-  · 禁止运行脚本 → -ExecutionPolicy Bypass；或 Unblock-File .\setup-shu.ps1
+  · 双击没反应 → 在脚本目录用 powershell -File .\gpts.ps1 help
+  · 禁止运行脚本 → -ExecutionPolicy Bypass；或 Unblock-File .\gpts.ps1
   · 文件名 .ps1.txt → 改回 .ps1
   · SHU_API_KEY 未设置 → gpts env
   · HTTP 401/403 → Key 错误/过期
@@ -102,7 +105,7 @@
   Switch Codex between official OpenAI and company shu gateway.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 install
+  powershell -ExecutionPolicy Bypass -File .\gpts.ps1 install
   gpts env
   gpts test
   gpts use company
@@ -555,7 +558,7 @@ function Show-Status {
 function Test-CompanyConnection {
     $key = [Environment]::GetEnvironmentVariable($script:KeyName, 'User')
     if ([string]::IsNullOrWhiteSpace($key)) {
-        throw 'SHU_API_KEY is not set. Run: gpts env   (or: .\setup-shu.ps1 env)'
+        throw 'SHU_API_KEY is not set. Run: gpts env   (or: .\gpts.ps1 env)'
     }
     $uri = $script:CompanyBaseUrl.TrimEnd('/') + '/models'
     Write-Info "Testing company gateway: $uri"
@@ -613,7 +616,7 @@ function Ensure-CodexHomeOnUserPath {
 function New-GptsWrapper([string]$WrapperPath) {
     $content = @"
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup-shu.ps1" %*
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0gpts.ps1" %*
 "@
     [System.IO.File]::WriteAllText($WrapperPath, $content, [System.Text.Encoding]::ASCII)
 }
@@ -631,10 +634,10 @@ function Do-Install {
     $leaf = [System.IO.Path]::GetFileName($sourcePath)
     if ($leaf -match '\.ps1\.(txt|download|tmp)$' -or ($leaf -match '\.txt$' -and $leaf -notmatch '\.ps1$')) {
         Write-Warn "This file looks renamed by a chat/download app: $leaf"
-        Write-Warn 'Rename it to setup-shu.ps1, then run install again.'
+        Write-Warn 'Rename it to gpts.ps1, then run install again.'
     }
 
-    $targetPath = Join-Path $CodexHome 'setup-shu.ps1'
+    $targetPath = Join-Path $CodexHome 'gpts.ps1'
     $wrapperPath = Join-Path $CodexHome 'gpts.cmd'
 
     if (Test-Path -LiteralPath $targetPath) {
@@ -671,12 +674,12 @@ function Do-Install {
 
 function Do-Diagnose {
     $sourcePath = Get-ScriptSourcePath
-    $installedScript = Join-Path $CodexHome 'setup-shu.ps1'
+    $installedScript = Join-Path $CodexHome 'gpts.ps1'
     $wrapperPath = Join-Path $CodexHome 'gpts.cmd'
     $homeFull = try { [System.IO.Path]::GetFullPath($CodexHome).TrimEnd('\') } catch { $CodexHome }
 
     Write-Host ''
-    Write-Host '===== setup-shu.ps1 diagnostic ====='
+    Write-Host '===== gpts.ps1 diagnostic ====='
     Write-Host "Tool version    : $($script:ToolVersion)"
     Write-Host "Script path     : $sourcePath"
     Write-Host "CodexHome       : $CodexHome"
@@ -803,7 +806,7 @@ function Show-Help {
     Write-Host @"
 
 ================================================================
-  setup-shu.ps1  v$($script:ToolVersion)  — 公司 Codex 网关切换
+  gpts.ps1  v$($script:ToolVersion)  — 公司 Codex 网关切换
 ================================================================
 
 【不要双击运行本脚本】请用记事本打开阅读说明，或在文件夹里开终端执行。
@@ -814,16 +817,19 @@ function Show-Help {
   或 Shift+右键 → 在此处打开 PowerShell / 终端
 
 首次安装（微信/网盘下载后）:
-  powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 install
+  powershell -ExecutionPolicy Bypass -File .\gpts.ps1 install
 
   若被拦截可先:
-  Unblock-File .\setup-shu.ps1
+  Unblock-File .\gpts.ps1
 
 装完后推荐顺序:
   gpts env              输入 SHU API Key（隐藏输入）
   gpts test             测网关
   gpts use company      切公司网关
   然后彻底退出 ChatGPT/Codex（含托盘）再打开
+
+手动永久设置当前用户 Key:
+  [Environment]::SetEnvironmentVariable('SHU_API_KEY', '你的 Key', 'User')
 
 其它命令:
   gpts use official     切回官方
@@ -833,7 +839,7 @@ function Show-Help {
   gpts backup list|restore|clear
 
 未 install 时也可:
-  powershell -ExecutionPolicy Bypass -File .\setup-shu.ps1 <命令>
+  powershell -ExecutionPolicy Bypass -File .\gpts.ps1 <命令>
 
 改完没生效:
   1) 托盘彻底退出应用再开

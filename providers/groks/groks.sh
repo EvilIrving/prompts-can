@@ -9,20 +9,16 @@
 #  本脚本可单独拷走使用（微信 / 网盘 / U 盘均可），不依赖仓库里其它文件。
 #
 # ── 意图 ──────────────────────────────────────────────────────────────────
-#  把 Grok Build 的默认模型在「官方 SpaceXAI」与「公司中转 api.shu.cool」之间切换。
-#  改写的是本机配置：  ~/.grok/config.toml
-#  API Key 环境变量：  SHU_API_KEY（与 Codex 用的 gpts/setup-shu 共用同一 key）
+#  把 Grok Build 在「官方 SpaceXAI 订阅」与「公司中转 api.shu.cool」之间切换。
+#  配置与启动模式保存在：~/.grok/config.toml、~/.grok/provider-mode
+#  API Key 环境变量：SHU_API_KEY、SHU_DEEPSEEK_API_KEY、SHU_GROK_API_KEY
 #
-#  company 模式写入内容（摘要）：
+#  company 模式配置（摘要）：
 #    [models]
-#    default = "shu"
+#    default = "gpt-5.6-sol"
 #
-#    [model.shu]
-#    model = "grok-4.5"
-#    base_url = "https://api.shu.cool/v1"
-#    name = "shu company"
-#    env_key = "SHU_API_KEY"
-#    api_backend = "responses"
+#  每个自定义模型通过 env_key 读取所属分组的环境变量，并使用 Responses API。
+#  官方模式会移除这些覆盖，恢复官方 grok-4.5 与已有订阅登录。
 #
 # ── 依赖 ──────────────────────────────────────────────────────────────────
 #  - macOS 或 Linux，bash 3.2+，curl
@@ -54,14 +50,14 @@
 #    本机自己新建/复制出来的文件一般没有隔离问题。
 #
 # ── 推荐流程 ──────────────────────────────────────────────────────────────
-#    ./groks.sh env              # 安全输入 SHU_API_KEY（隐藏输入；推荐）
-#    ./groks.sh test             # 测网关 GET /v1/models
+#    ./groks.sh env openai       # 安全输入默认 GPT 模型分组 Key（隐藏输入）
+#    ./groks.sh test openai      # 测网关 GET /v1/models
 #    ./groks.sh use company      # 默认模型切到中转
-#    然后彻底退出 Grok 再打开（运行中的进程不会热加载配置）
+#    然后彻底退出 Grok，新开终端后直接运行 grok
 #
 #    切回官方：
 #      ./groks.sh use official
-#      # 并确保已 grok login，或设置了 XAI_API_KEY
+#      # 并确保已 grok login
 #
 # ── 可选 install（装到 ~/.grok 并加 alias）────────────────────────────────
 #    ./groks.sh install
@@ -70,36 +66,36 @@
 #
 #    install 会：
 #      - 复制到  ~/.grok/groks.sh
-#      - 在 ~/.zshrc 写入  alias groks="$HOME/.grok/groks.sh"
+#      - 写入 groks 别名，并确保 ~/.local/bin/grok 直接指向官方 Grok 二进制
 #    不 install 也可以始终在当前目录用 ./groks.sh 运行。
 #
 # ── 常用命令 ──────────────────────────────────────────────────────────────
 #    ./groks.sh status
-#    ./groks.sh env | env "key" | env clear
-#    ./groks.sh test
+#    ./groks.sh env [openai|deepseek|grok] [clear]
+#    ./groks.sh test [openai|deepseek|grok]
 #    ./groks.sh use company | use official
 #    ./groks.sh backup list | restore | clear
 #    ./groks.sh help
 #
 # ── 改完「没生效」时 ──────────────────────────────────────────────────────
-#  1) 是否还在跑 Grok → 必须全退再开
-#  2) ./groks.sh status  看 Default model 是否 shu、API key 是否 set
-#  3) ./groks.sh test    是否 HTTP 200
-#  4) 打开 ~/.grok/config.toml 确认有 default = "shu" 与 [model.shu]
-#  5) 新开终端后 echo $SHU_API_KEY 是否非空（env 写入了 shell profile）
+#  1) 是否 install 后没有重开终端 / source ~/.zshrc
+#  2) ./groks.sh status  看 Provider mode 是否 company、对应 API key 是否 set
+#  3) ./groks.sh test openai  是否 HTTP 200 且包含 gpt-5.6-sol
+#  4) 打开 ~/.grok/config.toml 确认 default = "gpt-5.6-sol"
+#  5) 新开终端后确认 SHU_API_KEY 已进入环境
 #
 # ── 常见故障 ──────────────────────────────────────────────────────────────
 #  · 缺少 curl
 #      macOS 一般自带；Linux: 安装 curl 包
 #  · SHU_API_KEY is not set
-#      先 ./groks.sh env；若刚写过 profile，先 source ~/.zshrc 或重开终端
+#      先 ./groks.sh env openai；若刚写过 profile，先 source ~/.zshrc 或重开终端
 #  · Company gateway rejected (401/403)
 #      Key 错误或过期；向网关管理员重新申请；勿用官方 XAI_API_KEY 顶替
 #  · 连不上网关
 #      检查 VPN / 公司网络；curl -sS -H "Authorization: Bearer $SHU_API_KEY" \
 #        https://api.shu.cool/v1/models
-#  · Grok 仍走官方
-#      status 里 default 是否已是 shu；是否未重启 Grok；是否会话里又 /model 切走了
+#  · Grok 仍走官方或启动后无输出
+#      确认 provider-mode 为 company、config.toml 有 groks-managed-catalog，并彻底重启
 #  · config 被锁 / Another groks process
 #      等几秒重试；若异常退出残留锁：rm -rf ~/.grok/.groks.lock
 #  · 想恢复改之前的 config
@@ -108,7 +104,7 @@
 #
 # ── 安全说明 ──────────────────────────────────────────────────────────────
 #  - 不需要管理员权限
-#  - SHU_API_KEY 写在用户 shell profile（如 ~/.zshrc），本用户其它程序可读
+#  - 分组 Key 写在用户 shell profile（如 ~/.zshrc），本用户其它程序可读
 #  - 不要把 key 贴进聊天记录；优先用 env 隐藏输入
 #  - 配置修改有文件锁、校验、备份与原子替换
 #
@@ -119,8 +115,9 @@
 set -euo pipefail
 
 # ── Parameters ─────────────────────────────────────────────────────
-COMMAND="${1:-status}"
-VALUE="${2:-}"
+COMMAND="status"
+VALUE=""
+EXTRA_VALUE=""
 
 GROK_HOME="${GROK_HOME:-$HOME/.grok}"
 BACKUP_LIMIT=3
@@ -131,26 +128,31 @@ NO_COLOR=false
 
 # ── Internal constants ─────────────────────────────────────────────
 CONFIG_TOML="$GROK_HOME/config.toml"
+MODE_PATH="$GROK_HOME/provider-mode"
 BACKUP_DIR="$GROK_HOME/provider-switch-backups"
 LOCK_DIR="$GROK_HOME/.groks.lock"
-# Same env key as gpts/setup-shu.sh so one key works for Codex + Grok.
-KEY_NAME="SHU_API_KEY"
-# Keep the same marker as gpts so env lines are shared / not duplicated.
-KEY_MARKER="setup-shu: $KEY_NAME"
-COMPANY_MODEL_KEY="shu"
-COMPANY_MODEL_ID="grok-4.5"
+MODEL_BLOCK_START="# groks-managed-catalog-start"
+MODEL_BLOCK_END="# groks-managed-catalog-end"
+OPENAI_KEY_NAME="SHU_API_KEY"
+DEEPSEEK_KEY_NAME="SHU_DEEPSEEK_API_KEY"
+GROK_KEY_NAME="SHU_GROK_API_KEY"
+COMPANY_MODEL_KEY="gpt-5.6-sol"
 OFFICIAL_MODEL="grok-4.5"
+DEFAULT_REASONING_EFFORT="high"
 COMPANY_BASE_URL="https://api.shu.cool/v1"
-TOOL_VERSION="1.0.0"
-
-# Managed keys written under [model.shu]
-# Each entry: key|line
-readonly COMPANY_SETTINGS=(
-    "model|model = \"$COMPANY_MODEL_ID\""
-    "base_url|base_url = \"$COMPANY_BASE_URL\""
-    "name|name = \"shu company\""
-    "env_key|env_key = \"$KEY_NAME\""
-    "api_backend|api_backend = \"responses\""
+TOOL_VERSION="1.4.0"
+readonly COMPANY_MODEL_IDS=(
+    "gpt-5.6-sol"
+    "gpt-5.6-terra"
+    "gpt-5.6-luna"
+    "gpt-5.5"
+    "gpt-5.4"
+    "deepseek-v4-pro"
+    "grok-4.5"
+    "grok-4.5-latest"
+    "grok-build-latest"
+    "grok-composer-2.5-fast"
+    "shu"
 )
 
 # ── Argument parsing ───────────────────────────────────────────────
@@ -165,15 +167,18 @@ while [[ $# -gt 0 ]]; do
         -h|--help|-?)     COMMAND="help"; shift ;;
         *)
             if [[ -z "${POS1:-}" ]]; then POS1="$1";
-            elif [[ -z "${POS2:-}" ]]; then POS2="$1"; fi
+            elif [[ -z "${POS2:-}" ]]; then POS2="$1";
+            elif [[ -z "${POS3:-}" ]]; then POS3="$1"; fi
             shift
             ;;
     esac
 done
 COMMAND="${POS1:-$COMMAND}"
 VALUE="${POS2:-$VALUE}"
+EXTRA_VALUE="${POS3:-$EXTRA_VALUE}"
 
 CONFIG_TOML="$GROK_HOME/config.toml"
+MODE_PATH="$GROK_HOME/provider-mode"
 BACKUP_DIR="$GROK_HOME/provider-switch-backups"
 LOCK_DIR="$GROK_HOME/.groks.lock"
 
@@ -270,50 +275,39 @@ assert_config_structure() {
     fi
     get_current_default "$text" >/dev/null
     local count
-    count=$(grep -Ec "^[[:space:]]*\[model\.$COMPANY_MODEL_KEY\][[:space:]]*(#.*)?$" <<<"$text" || true)
-    if [[ $count -gt 1 ]]; then
-        die "config.toml contains duplicate [model.$COMPANY_MODEL_KEY] sections."
-    fi
     count=$(grep -Ec "^[[:space:]]*\[models\][[:space:]]*(#.*)?$" <<<"$text" || true)
     if [[ $count -gt 1 ]]; then
         die "config.toml contains duplicate [models] sections."
     fi
+    local starts ends
+    starts=$(grep -Fxc "$MODEL_BLOCK_START" <<<"$text" || true)
+    ends=$(grep -Fxc "$MODEL_BLOCK_END" <<<"$text" || true)
+    [[ "$starts" == "$ends" && "$starts" -le 1 ]] || die "config.toml contains an incomplete groks-managed catalog block."
 }
 
 # Working buffer for config lines (global: bash 3.2 has no nameref)
 __cfg_lines=()
 
-# Set or update a named TOML section in __cfg_lines.
-# $1 = section header without brackets, e.g. models or model.shu
-# $2 = mode: "set_default" | "merge_company"
-# For set_default: $3 = default model id
-upsert_section() {
-    local section="$1" mode="$2"
+# Set or update a quoted string setting in [models].
+upsert_models_string_setting() {
+    local setting_name="$1" setting_value="$2"
     local section_starts=() i
 
     if [[ ${#__cfg_lines[@]} -gt 0 ]]; then
         for i in "${!__cfg_lines[@]}"; do
-            if [[ "${__cfg_lines[$i]}" =~ ^[[:space:]]*\[${section}\][[:space:]]*(#.*)?$ ]]; then
+            if [[ "${__cfg_lines[$i]}" =~ ^[[:space:]]*\[models\][[:space:]]*(#.*)?$ ]]; then
                 section_starts+=("$i")
             fi
         done
     fi
-    [[ ${#section_starts[@]} -gt 1 ]] && die "Duplicate [$section] sections are not supported."
+    [[ ${#section_starts[@]} -gt 1 ]] && die "Duplicate [models] sections are not supported."
 
     if [[ ${#section_starts[@]} -eq 0 ]]; then
         if [[ ${#__cfg_lines[@]} -gt 0 ]]; then
             local last; last=$((${#__cfg_lines[@]} - 1))
             if [[ -n "${__cfg_lines[$last]:-}" ]]; then __cfg_lines+=(""); fi
         fi
-        __cfg_lines+=("[$section]")
-        if [[ "$mode" == "set_default" ]]; then
-            __cfg_lines+=("default = \"$3\"")
-        else
-            local setting
-            for setting in "${COMPANY_SETTINGS[@]}"; do
-                __cfg_lines+=("${setting#*|}")
-            done
-        fi
+        __cfg_lines+=("[models]" "$setting_name = \"$setting_value\"")
         return
     fi
 
@@ -322,63 +316,22 @@ upsert_section() {
         if [[ "${__cfg_lines[$i]}" =~ ^[[:space:]]*\[ ]]; then end=$i; break; fi
     done
 
-    if [[ "$mode" == "set_default" ]]; then
-        local default_line="default = \"$3\""
-        local found=false section_body=()
-        for ((i=start+1; i<end; i++)); do
-            local cur="${__cfg_lines[$i]}"
-            if [[ "$cur" =~ ^[[:space:]]*default[[:space:]]*= ]]; then
-                if ! $found; then
-                    section_body+=("$default_line")
-                    found=true
-                fi
-            else
-                section_body+=("$cur")
-            fi
-        done
-        if ! $found; then
-            if [[ ${#section_body[@]} -gt 0 ]]; then
-                section_body=("$default_line" "${section_body[@]}")
-            else
-                section_body=("$default_line")
-            fi
-        fi
-
-        local new_lines=("${__cfg_lines[@]:0:$((start+1))}")
-        if [[ ${#section_body[@]} -gt 0 ]]; then
-            new_lines+=("${section_body[@]}")
-        fi
-        if [[ $end -lt ${#__cfg_lines[@]} ]]; then
-            new_lines+=("${__cfg_lines[@]:$end}")
-        fi
-        __cfg_lines=("${new_lines[@]}")
-        return
-    fi
-
-    # merge_company: merge managed keys, preserve unknown lines
-    local seen_keys="|" section_body=() managed_key managed_line
+    local setting_line="$setting_name = \"$setting_value\""
+    local found=false section_body=()
     for ((i=start+1; i<end; i++)); do
-        local cur="${__cfg_lines[$i]}" found_key=""
-        for setting in "${COMPANY_SETTINGS[@]}"; do
-            managed_key="${setting%%|*}"
-            managed_line="${setting#*|}"
-            if [[ "$cur" =~ ^[[:space:]]*${managed_key}[[:space:]]*= ]]; then
-                found_key="$managed_key"
-                break
+        local cur="${__cfg_lines[$i]}"
+        if [[ "$cur" =~ ^[[:space:]]*${setting_name}[[:space:]]*= ]]; then
+            if ! $found; then
+                section_body+=("$setting_line")
+                found=true
             fi
-        done
-        if [[ -z "$found_key" ]]; then
+        else
             section_body+=("$cur")
-        elif [[ "$seen_keys" != *"|$found_key|"* ]]; then
-            section_body+=("$managed_line")
-            seen_keys+="$found_key|"
         fi
     done
-    for setting in "${COMPANY_SETTINGS[@]}"; do
-        managed_key="${setting%%|*}"
-        managed_line="${setting#*|}"
-        [[ "$seen_keys" == *"|$managed_key|"* ]] || section_body+=("$managed_line")
-    done
+    if ! $found; then
+        section_body+=("$setting_line")
+    fi
 
     local new_lines=("${__cfg_lines[@]:0:$((start+1))}")
     if [[ ${#section_body[@]} -gt 0 ]]; then
@@ -387,12 +340,222 @@ upsert_section() {
     if [[ $end -lt ${#__cfg_lines[@]} ]]; then
         new_lines+=("${__cfg_lines[@]:$end}")
     fi
-    __cfg_lines=("${new_lines[@]}")
+    if [[ ${#new_lines[@]} -gt 0 ]]; then
+        __cfg_lines=("${new_lines[@]}")
+    else
+        __cfg_lines=()
+    fi
+}
+
+upsert_default_model() {
+    upsert_models_string_setting "default" "$1"
+}
+
+upsert_default_reasoning_effort() {
+    upsert_models_string_setting "default_reasoning_effort" "$DEFAULT_REASONING_EFFORT"
+}
+
+remove_managed_model_block() {
+    local start="" end="" i
+    if [[ ${#__cfg_lines[@]} -gt 0 ]]; then
+        for i in "${!__cfg_lines[@]}"; do
+            case "${__cfg_lines[$i]}" in
+                "$MODEL_BLOCK_START"|"# groks-managed-model-start") start="$i" ;;
+                "$MODEL_BLOCK_END"|"# groks-managed-model-end") end="$i" ;;
+            esac
+        done
+    fi
+    if [[ -z "$start" && -z "$end" ]]; then return; fi
+    [[ -n "$start" && -n "$end" && "$start" -lt "$end" ]] || die "Invalid groks-managed model block."
+
+    local new_lines=()
+    if [[ "$start" -gt 0 ]]; then
+        new_lines=("${__cfg_lines[@]:0:$start}")
+    fi
+    if [[ "$end" -lt $((${#__cfg_lines[@]} - 1)) ]]; then
+        new_lines+=("${__cfg_lines[@]:$((end+1))}")
+    fi
+    while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[${#new_lines[@]}-1]}" ]]; do
+        unset 'new_lines[${#new_lines[@]}-1]'
+    done
+    while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[0]}" ]]; do
+        if [[ ${#new_lines[@]} -eq 1 ]]; then
+            new_lines=()
+        else
+            new_lines=("${new_lines[@]:1}")
+        fi
+    done
+    if [[ ${#new_lines[@]} -gt 0 ]]; then
+        __cfg_lines=("${new_lines[@]}")
+    else
+        __cfg_lines=()
+    fi
+}
+
+is_company_model_header() {
+    local compact="$1" model_id
+    compact="${compact//[[:space:]]/}"
+    compact="${compact//\"/}"
+    for model_id in "${COMPANY_MODEL_IDS[@]}"; do
+        [[ "$compact" == "[model.$model_id]" ]] && return 0
+    done
+    return 1
+}
+
+remove_company_model_sections() {
+    local new_lines=() line skipping=false
+    if [[ ${#__cfg_lines[@]} -gt 0 ]]; then
+        for line in "${__cfg_lines[@]}"; do
+            if [[ "$line" =~ ^[[:space:]]*\[ ]]; then
+                if is_company_model_header "$line"; then
+                    skipping=true
+                    continue
+                fi
+                skipping=false
+            fi
+            $skipping || new_lines+=("$line")
+        done
+    fi
+    while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[${#new_lines[@]}-1]}" ]]; do
+        unset 'new_lines[${#new_lines[@]}-1]'
+    done
+    if [[ ${#new_lines[@]} -gt 0 ]]; then
+        __cfg_lines=("${new_lines[@]}")
+    else
+        __cfg_lines=()
+    fi
+}
+
+add_managed_company_model_block() {
+    if [[ ${#__cfg_lines[@]} -gt 0 ]]; then __cfg_lines+=(""); fi
+    __cfg_lines+=(
+        "$MODEL_BLOCK_START"
+        "[model.\"gpt-5.6-sol\"]"
+        "model = \"gpt-5.6-sol\""
+        "name = \"GPT-5.6 Sol\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$OPENAI_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1050000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
+        ""
+        "[model.\"gpt-5.6-terra\"]"
+        "model = \"gpt-5.6-terra\""
+        "name = \"GPT-5.6 Terra\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$OPENAI_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1050000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
+        ""
+        "[model.\"gpt-5.6-luna\"]"
+        "model = \"gpt-5.6-luna\""
+        "name = \"GPT-5.6 Luna\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$OPENAI_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1050000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
+        ""
+        "[model.\"gpt-5.5\"]"
+        "model = \"gpt-5.5\""
+        "name = \"GPT-5.5\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$OPENAI_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1050000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\"]"
+        ""
+        "[model.\"gpt-5.4\"]"
+        "model = \"gpt-5.4\""
+        "name = \"GPT-5.4\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$OPENAI_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1050000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\"]"
+        ""
+        "[model.deepseek-v4-pro]"
+        "model = \"deepseek-v4-pro\""
+        "name = \"DeepSeek V4 Pro\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$DEEPSEEK_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 1000000"
+        "max_completion_tokens = 384000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
+        ""
+        "[model.\"grok-4.5\"]"
+        "model = \"grok-4.5\""
+        "name = \"Grok 4.5\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$GROK_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 500000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
+        ""
+        "[model.\"grok-4.5-latest\"]"
+        "model = \"grok-4.5-latest\""
+        "name = \"Grok 4.5 Latest\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$GROK_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 500000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
+        ""
+        "[model.grok-build-latest]"
+        "model = \"grok-build-latest\""
+        "name = \"Grok Build Latest\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$GROK_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 256000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
+        ""
+        "[model.\"grok-composer-2.5-fast\"]"
+        "model = \"grok-composer-2.5-fast\""
+        "name = \"Grok Composer 2.5 Fast\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$GROK_KEY_NAME\""
+        "api_backend = \"responses\""
+        "context_window = 500000"
+        "max_completion_tokens = 128000"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
+        "$MODEL_BLOCK_END"
+    )
 }
 
 # ── Config editing ──────────────────────────────────────────────────
 set_managed_config() {
-    local text="$1" mode="$2"  # mode: company | official
+    local text="$1" mode="$2"
     assert_config_structure "$text"
 
     __cfg_lines=()
@@ -403,14 +566,15 @@ set_managed_config() {
         done < <(get_toml_lines "$text")
     fi
 
-    # Always ensure company model block is installed/updated
-    upsert_section "model.$COMPANY_MODEL_KEY" merge_company
-
+    remove_managed_model_block
+    remove_company_model_sections
     if [[ "$mode" == "company" ]]; then
-        upsert_section "models" set_default "$COMPANY_MODEL_KEY"
+        add_managed_company_model_block
+        upsert_default_model "$COMPANY_MODEL_KEY"
     else
-        upsert_section "models" set_default "$OFFICIAL_MODEL"
+        upsert_default_model "$OFFICIAL_MODEL"
     fi
+    upsert_default_reasoning_effort
 
     local result=""
     if [[ ${#__cfg_lines[@]} -gt 0 ]]; then
@@ -474,9 +638,37 @@ set_provider_impl() {
     updated=$(set_managed_config "$current" "$mode") || return
     if [[ "$updated" == "$current" ]]; then
         info "Configuration is already up to date; no backup was created."
+    else
+        write_config_atomic "$updated"
+    fi
+    write_provider_mode "$mode"
+}
+
+# ── Provider mode ──────────────────────────────────────────────────
+get_provider_mode() {
+    local text default
+    text=$(get_config_text)
+    default=$(get_current_default "$text")
+    if [[ "$default" == "$COMPANY_MODEL_KEY" ]] &&
+       grep -Fqx "$MODEL_BLOCK_START" <<<"$text"; then
+        echo "company"
+    else
+        echo "official"
+    fi
+}
+
+write_provider_mode() {
+    local mode="$1"
+    [[ "$mode" == "company" || "$mode" == "official" ]] ||
+        die "Invalid provider mode: $mode"
+    if $DRY_RUN; then
+        info "[DryRun] Would write provider mode: $mode"
         return
     fi
-    write_config_atomic "$updated"
+    ensure_home
+    local temp="$GROK_HOME/.provider-mode.$(uuidgen | tr -d '-').tmp"
+    printf '%s\n' "$mode" >"$temp"
+    mv "$temp" "$MODE_PATH"
 }
 
 # ── Backups ─────────────────────────────────────────────────────────
@@ -507,34 +699,88 @@ remove_excess_backups() {
     fi
 }
 
-# ── API key (shared with gpts) ──────────────────────────────────────
-get_company_key() {
-    local key="${!KEY_NAME:-}"
-    [[ -n "$key" ]] || return 1
-    printf '%s' "$key"
+# ── Provider API keys ──────────────────────────────────────────────
+get_persistent_key() {
+    local key_name="$1"
+    local key="${!key_name:-}"
+    if [[ -n "$key" ]]; then
+        printf '%s' "$key"
+        return
+    fi
+
+    local profile line value
+    for profile in "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc"; do
+        [[ -f "$profile" ]] || continue
+        line=$(grep -E "^[[:space:]]*export[[:space:]]+$key_name=" "$profile" 2>/dev/null | tail -1 || true)
+        [[ -n "$line" ]] || continue
+        value="${line#export $key_name=}"
+        [[ "$value" != "$line" ]] || continue
+        value="${value%%  # *}"
+        if [[ "$value" == \'*\' && "$value" == *\' ]]; then
+            value="${value:1:${#value}-2}"
+        fi
+        [[ -n "$value" ]] || continue
+        printf '%s' "$value"
+        return
+    done
+    return 1
+}
+
+select_key_group() {
+    local group="${1:-openai}"
+    case "$group" in
+        openai|"")
+            SELECTED_KEY_NAME="$OPENAI_KEY_NAME"
+            SELECTED_MODEL_ID="$COMPANY_MODEL_KEY"
+            SELECTED_GROUP_LABEL="OpenAI"
+            ;;
+        deepseek)
+            SELECTED_KEY_NAME="$DEEPSEEK_KEY_NAME"
+            SELECTED_MODEL_ID="deepseek-v4-pro"
+            SELECTED_GROUP_LABEL="DeepSeek"
+            ;;
+        grok)
+            SELECTED_KEY_NAME="$GROK_KEY_NAME"
+            SELECTED_MODEL_ID="grok-4.5"
+            SELECTED_GROUP_LABEL="Grok"
+            ;;
+        *)
+            die "Unknown key group: $group. Use openai, deepseek, or grok."
+            ;;
+    esac
 }
 
 set_company_key() {
-    local key="$VALUE"
+    local group="${VALUE_LOWER:-openai}"
+    local action="${EXTRA_VALUE:-}"
+    if [[ "$group" == "clear" ]]; then
+        group="openai"
+        action="clear"
+    fi
+    select_key_group "$group"
+    local key_name="$SELECTED_KEY_NAME"
+    local key_marker="groks: $key_name"
+    local key=""
 
-    if [[ "$(echo "$key" | tr '[:upper:]' '[:lower:]')" == "clear" ]]; then
+    if [[ "$(echo "$action" | tr '[:upper:]' '[:lower:]')" == "clear" ]]; then
         if $DRY_RUN; then
-            info "[DryRun] Would remove $KEY_NAME."
+            info "[DryRun] Would remove $key_name."
             return
         fi
         for profile in "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc"; do
-            [[ -f "$profile" ]] && sed -i '' "/# $KEY_MARKER/d" "$profile" 2>/dev/null || true
+            [[ -f "$profile" ]] && sed -i '' "/# $key_marker/d" "$profile" 2>/dev/null || true
         done
-        unset "$KEY_NAME"
-        ok "$KEY_NAME was removed for the current user."
+        unset "$key_name"
+        ok "$key_name was removed for the current user."
         warn "Restart running Grok processes to remove their inherited copy."
         return
     fi
 
-    if [[ -z "$key" ]]; then
-        printf "Enter SHU API Key (input is hidden): "
+    if [[ -z "$action" ]]; then
+        printf "Enter SHU %s API Key (input is hidden): " "$SELECTED_GROUP_LABEL"
         stty -echo; read -r key; stty echo; echo
     else
+        key="$action"
         warn "The API key may now be present in shell command history. Prefer: ./groks.sh env"
     fi
 
@@ -550,23 +796,24 @@ set_company_key() {
     fi
 
     if $DRY_RUN; then
-        info "[DryRun] Would set $KEY_NAME for the current user."
+        info "[DryRun] Would set $key_name for the current user."
         return
     fi
 
     local profile="$HOME/.zshrc"
     [[ "$SHELL" == *bash* ]] && profile="$HOME/.bash_profile"
-    if grep -q "# $KEY_MARKER" "$profile" 2>/dev/null; then
-        sed -i '' "/# $KEY_MARKER/d" "$profile"
-    fi
+    local candidate
+    for candidate in "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc"; do
+        [[ -f "$candidate" ]] && sed -i '' "/# $key_marker/d" "$candidate" 2>/dev/null || true
+    done
     local quoted_key
     printf -v quoted_key '%q' "$key"
-    printf 'export %s=%s  # %s\n' "$KEY_NAME" "$quoted_key" "$KEY_MARKER" >>"$profile"
+    printf 'export %s=%s  # %s\n' "$key_name" "$quoted_key" "$key_marker" >>"$profile"
 
-    export "$KEY_NAME=$key"
+    export "$key_name=$key"
 
-    ok "$KEY_NAME is set for the current macOS user."
-    info "This is the same key used by gpts (Codex). One key covers both tools."
+    ok "$key_name is set for the current macOS user."
+    info "This key is dedicated to the $SELECTED_GROUP_LABEL model group."
     warn "The environment variable is readable by programs running as this user."
     warn "Fully exit and restart the Grok TUI before use."
 }
@@ -592,59 +839,61 @@ show_restart_warning() {
 
 # ── Status ──────────────────────────────────────────────────────────
 show_status() {
-    local text default user_key process_key company_block running
+    local text default running provider_mode
     text=$(get_config_text)
     default=$(get_current_default "$text")
-    user_key=false
-    if get_company_key >/dev/null 2>&1; then user_key=true; fi
-    process_key=false
-    if [[ -n "${!KEY_NAME:-}" ]]; then process_key=true; fi
-    company_block=false
-    if grep -Eq "^[[:space:]]*\[model\.$COMPANY_MODEL_KEY\][[:space:]]*(#.*)?$" <<<"$text" 2>/dev/null; then
-        company_block=true
-    fi
     running=$(get_running_grok || true)
     local backups; backups=$(get_backup_files | wc -l | xargs)
     local running_flag="no"
     if [[ -n "$running" ]]; then running_flag="yes"; fi
-    local mode_label="official"
-    if [[ "$default" == "$COMPANY_MODEL_KEY" ]]; then mode_label="company"; fi
+    provider_mode=$(get_provider_mode)
 
     echo
     echo "===== Grok provider status ====="
     echo "Tool version     : $TOOL_VERSION"
     echo "Config           : $CONFIG_TOML"
-    echo "Default model    : $default ($mode_label)"
-    echo "Company config   : $($company_block && echo 'installed' || echo 'not installed')"
-    echo "API key (stored) : $($user_key && echo 'set' || echo 'not set')"
-    echo "API key (env)    : $($process_key && echo 'set' || echo 'not set')"
+    echo "Provider mode    : $provider_mode"
+    echo "Default model    : $default"
+    echo "OpenAI key       : $(get_persistent_key "$OPENAI_KEY_NAME" >/dev/null 2>&1 && echo 'set' || echo 'not set')"
+    echo "DeepSeek key     : $(get_persistent_key "$DEEPSEEK_KEY_NAME" >/dev/null 2>&1 && echo 'set' || echo 'not set')"
+    echo "Grok key         : $(get_persistent_key "$GROK_KEY_NAME" >/dev/null 2>&1 && echo 'set' || echo 'not set')"
     echo "Gateway          : $COMPANY_BASE_URL"
     echo "Backups          : $backups / $BACKUP_LIMIT retained"
     echo "Running app      : $running_flag"
     echo
 
-    if [[ "$default" == "$COMPANY_MODEL_KEY" ]] && ! $user_key; then
-        warn "Company model is selected, but $KEY_NAME is missing."
+    if [[ "$provider_mode" == "company" ]] &&
+       ! get_persistent_key "$OPENAI_KEY_NAME" >/dev/null 2>&1; then
+        warn "Company model is selected, but $OPENAI_KEY_NAME is missing."
     fi
 }
 
 # ── Test connection ─────────────────────────────────────────────────
 test_company_connection() {
-    local key; key=$(get_company_key) || die "$KEY_NAME is not set. Run: groks env"
+    select_key_group "${VALUE_LOWER:-openai}"
+    local key
+    key=$(get_persistent_key "$SELECTED_KEY_NAME") ||
+        die "$SELECTED_KEY_NAME is not set. Run: groks env ${VALUE_LOWER:-openai}"
 
     local uri="${COMPANY_BASE_URL%/}/models"
     info "Testing company gateway: $uri"
 
-    local resp code
+    local resp code body
     resp=$(curl -s -w '\n%{http_code}' --connect-timeout "$TIMEOUT_SEC" --max-time "$TIMEOUT_SEC" \
         -H "Authorization: Bearer $key" -H "Accept: application/json" "$uri" 2>&1) || {
         die "Company gateway test failed: could not reach $uri. Check your network/VPN."
     }
 
     code=$(echo "$resp" | tail -1)
+    body="${resp%$'\n'*}"
 
     case "$code" in
-        200) ok "Company gateway is reachable and accepted the API key (HTTP $code)." ;;
+        200)
+            if ! grep -Fq "\"id\":\"$SELECTED_MODEL_ID\"" <<<"${body//[[:space:]]/}"; then
+                die "Company gateway accepted the API key, but this key cannot access $SELECTED_MODEL_ID."
+            fi
+            ok "Company gateway accepted the $SELECTED_GROUP_LABEL key and exposes $SELECTED_MODEL_ID (HTTP $code)."
+            ;;
         401|403) die "Company gateway rejected the API key (HTTP $code)." ;;
         *) die "Company gateway test failed (HTTP $code)." ;;
     esac
@@ -722,7 +971,8 @@ do_install() {
         target_resolved="$(cd "$(dirname "$target_path")" 2>/dev/null && pwd)/$(basename "$target_path")"
         if [[ "$source_path" == "$target_resolved" ]]; then
             info "Already installed at $target_path."
-            setup_groks_alias "$profile" "$target_path"
+            setup_shell_aliases "$profile"
+            restore_grok_command
             return
         fi
     fi
@@ -730,18 +980,36 @@ do_install() {
     mkdir -p "$GROK_HOME"
     cp "$source_path" "$target_path"
     chmod 755 "$target_path"
-    setup_groks_alias "$profile" "$target_path"
+    setup_shell_aliases "$profile"
+    restore_grok_command
     ok "Installed: $target_path"
-    warn 'Reload the shell (source ~/.zshrc), then run: groks help'
+    warn 'Reload the shell (source ~/.zshrc), then run: grok'
 }
 
-setup_groks_alias() {
-    local profile="$1" target="$2"
+setup_shell_aliases() {
+    local profile="$1"
     [[ -f "$profile" ]] || : > "$profile"
     if grep -Eq '^[[:space:]]*alias[[:space:]]+groks=' "$profile"; then
         sed -i '' 's|^[[:space:]]*alias[[:space:]]\+groks=.*$|alias groks="$HOME/.grok/groks.sh"|' "$profile"
     else
         printf '\nalias groks="$HOME/.grok/groks.sh"\n' >> "$profile"
+    fi
+    # Remove every legacy launcher alias that routes `grok` back through groks.sh.
+    sed -i '' '/^[[:space:]]*alias[[:space:]][[:space:]]*grok=.*\.grok\/groks\.sh/d' "$profile"
+}
+
+restore_grok_command() {
+    local local_bin="$HOME/.local/bin"
+    local command_path="$local_bin/grok"
+    local real_grok="$GROK_HOME/bin/grok"
+    mkdir -p "$local_bin"
+    if [[ -e "$command_path" && ! -L "$command_path" ]]; then
+        warn "Preserving non-symlink command: $command_path"
+        return
+    fi
+    if [[ -x "$real_grok" ]]; then
+        ln -sfn "$real_grok" "$command_path"
+        ok "Grok command: $command_path -> $real_grok"
     fi
 }
 
@@ -756,52 +1024,52 @@ show_help() {
 本脚本可单独拷走使用，不依赖仓库其它文件。
 
 意图:
-  在官方 SpaceXAI 与公司中转 ${COMPANY_BASE_URL} 之间切换 Grok 默认模型。
+  在官方 SpaceXAI 订阅与公司中转 ${COMPANY_BASE_URL} 之间切换。
   配置文件: ~/.grok/config.toml（可用 -GrokHome 覆盖）
-  API Key : ${KEY_NAME}（与 gpts/Codex 切换脚本共用）
+  API Key : ${OPENAI_KEY_NAME} / ${DEEPSEEK_KEY_NAME} / ${GROK_KEY_NAME}
 
 依赖:
   bash 3.2+、curl、已安装的 Grok Build
   Grok 安装示例: curl -fsSL https://x.ai/cli/install.sh | bash
 
 推荐流程:
-  ./groks.sh env              输入 ${KEY_NAME}（隐藏输入）
-  ./groks.sh test             测网关
+  ./groks.sh env openai       输入默认 GPT 模型分组 Key（隐藏输入）
+  ./groks.sh test openai      测网关与 gpt-5.6-sol 权限
   ./groks.sh use company      切公司网关
   然后彻底退出并重启 Grok
 
 常用命令:
   ./groks.sh status
   ./groks.sh use company | use official
-  ./groks.sh env | env clear | test
+  ./groks.sh env [openai|deepseek|grok] [clear]
+  ./groks.sh test [openai|deepseek|grok]
   ./groks.sh backup list|restore|clear
-  ./groks.sh install          可选：装到 ~/.grok 并写 alias groks
+  ./groks.sh install          装到 ~/.grok，并修正 grok 命令路径
 
 不 install 也可以:
   bash ./groks.sh status
   bash ./groks.sh use company
 
-company 写入 config.toml:
+company 写入的核心配置:
   [models]
   default = "${COMPANY_MODEL_KEY}"
 
-  [model.${COMPANY_MODEL_KEY}]
-  model = "${COMPANY_MODEL_ID}"
+  [model."${COMPANY_MODEL_KEY}"]
+  model = "${COMPANY_MODEL_KEY}"
   base_url = "${COMPANY_BASE_URL}"
-  name = "shu company"
-  env_key = "${KEY_NAME}"
+  env_key = "${OPENAI_KEY_NAME}"
   api_backend = "responses"
 
 改完没生效:
-  1) 全退 Grok 再开
+  1) 彻底退出 Grok 后重开
   2) ./groks.sh status / test
-  3) 检查 ~/.grok/config.toml 是否 default = "${COMPANY_MODEL_KEY}"
-  4) echo \$SHU_API_KEY 是否有值（必要时 source ~/.zshrc）
+  3) company 应为 default = "${COMPANY_MODEL_KEY}"
+  4) official 应为 default = "${OFFICIAL_MODEL}" 且无托管模型目录
 
 故障速查:
   Permission denied     → chmod +x ./groks.sh  或  bash ./groks.sh ...
   无法验证开发者       → xattr -d com.apple.quarantine ./groks.sh
-  KEY not set           → ./groks.sh env
+  KEY not set           → ./groks.sh env openai
   HTTP 401/403          → Key 错误/过期，勿用 XAI 官方 key 顶替
   连不上网关            → VPN/网络；curl 测 ${COMPANY_BASE_URL}/models
   配置锁冲突            → rm -rf ~/.grok/.groks.lock 后重试
@@ -838,9 +1106,10 @@ main() {
         use)
             case "$VALUE_LOWER" in
                 company)
-                    get_company_key >/dev/null || die "$KEY_NAME is not set. Run: groks env"
+                    get_persistent_key "$OPENAI_KEY_NAME" >/dev/null ||
+                        die "$OPENAI_KEY_NAME is not set. Run: groks env openai"
                     set_provider "company"
-                    ok "Grok is configured to use the company gateway ($COMPANY_MODEL_KEY -> $COMPANY_MODEL_ID)."
+                    ok "Grok is configured with the company model catalog ($COMPANY_MODEL_KEY default)."
                     ;;
                 official)
                     set_provider "official"

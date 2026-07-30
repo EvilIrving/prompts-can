@@ -1,0 +1,159 @@
+[cli]
+installer = "internal"
+
+[ui]
+max_thoughts_width = 120
+fork_secondary_model = "grok-build"
+yolo = false
+compact_mode = true
+permission_mode = "always-approve"
+
+[features]
+telemetry = false
+
+[telemetry]
+trace_upload = false
+
+[harness]
+disable_workspace_teleport = true
+
+[marketplace]
+official_marketplace_auto_installed = false
+default_skills_installs_purged = false
+
+[[marketplace.sources]]
+name = "xAI Official"
+git = "https://github.com/xai-org/plugin-marketplace.git"
+
+[models]
+default = "gpt-5.6-sol"
+default_reasoning_effort = "high"
+
+[plugins]
+enabled = [
+    "exa",
+    "code-simplifier",
+]
+
+# Grok Build 0.2.114 不支持 ultra，因此 GPT-5.6 在这里最多配置到 max。
+# groks-managed-catalog-start
+[model."gpt-5.6-sol"]
+model = "gpt-5.6-sol"
+name = "GPT-5.6 Sol"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_API_KEY"
+api_backend = "responses"
+context_window = 1050000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[model."gpt-5.6-terra"]
+model = "gpt-5.6-terra"
+name = "GPT-5.6 Terra"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_API_KEY"
+api_backend = "responses"
+context_window = 1050000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[model."gpt-5.6-luna"]
+model = "gpt-5.6-luna"
+name = "GPT-5.6 Luna"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_API_KEY"
+api_backend = "responses"
+context_window = 1050000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[model."gpt-5.5"]
+model = "gpt-5.5"
+name = "GPT-5.5"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_API_KEY"
+api_backend = "responses"
+context_window = 1050000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh"]
+
+[model."gpt-5.4"]
+model = "gpt-5.4"
+name = "GPT-5.4"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_API_KEY"
+api_backend = "responses"
+context_window = 1050000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh"]
+
+[model.deepseek-v4-pro]
+model = "deepseek-v4-pro"
+name = "DeepSeek V4 Pro"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_DEEPSEEK_API_KEY"
+api_backend = "responses"
+context_window = 1000000
+max_completion_tokens = 384000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[model."grok-4.5"]
+model = "grok-4.5"
+name = "Grok 4.5"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_GROK_API_KEY"
+api_backend = "responses"
+context_window = 500000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high"]
+
+[model."grok-4.5-latest"]
+model = "grok-4.5-latest"
+name = "Grok 4.5 Latest"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_GROK_API_KEY"
+api_backend = "responses"
+context_window = 500000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high"]
+
+[model.grok-build-latest]
+model = "grok-build-latest"
+name = "Grok Build Latest"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_GROK_API_KEY"
+api_backend = "responses"
+context_window = 256000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high"]
+
+[model."grok-composer-2.5-fast"]
+model = "grok-composer-2.5-fast"
+name = "Grok Composer 2.5 Fast"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_GROK_API_KEY"
+api_backend = "responses"
+context_window = 500000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+# groks-managed-catalog-end
