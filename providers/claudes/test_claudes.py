@@ -144,6 +144,9 @@ class ClaudesCliTests(unittest.TestCase):
             self.assertEqual(settings["env"]["ANTHROPIC_MODEL"], model)
             status = self.run_cli("status").stdout
             self.assertIn(f"Provider      : {provider}", status)
+        settings = self.read_settings()
+        self.assertEqual(settings["env"]["ANTHROPIC_DEFAULT_SONNET_MODEL"], "grok-4.5")
+        self.assertNotEqual(settings["env"]["ANTHROPIC_DEFAULT_SONNET_MODEL"], "grok-build")
 
     def test_backup_restore_returns_to_previous_provider(self) -> None:
         self.configure_legacy_keys()

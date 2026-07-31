@@ -144,7 +144,7 @@ PROVIDERS = {
         key_env="SHU_GROK_API_KEY",
         models={
             "haiku": "grok-composer-2.5-fast",
-            "sonnet": "grok-build",
+            "sonnet": "grok-4.5",
             "opus": "grok-4.5",
             "default": "grok-4.5",
         },

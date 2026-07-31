@@ -17,7 +17,8 @@
 #    [models]
 #    default = "gpt-5.6-sol"
 #
-#  每个自定义模型通过 env_key 读取所属分组的环境变量，并使用 Responses API。
+#  每个自定义模型通过 env_key 读取所属分组的环境变量。
+#  GPT 与 Grok 模型使用 Responses API，DeepSeek 使用 Chat Completions API。
 #  官方模式会移除这些覆盖，恢复官方 grok-4.5 与已有订阅登录。
 #
 # ── 依赖 ──────────────────────────────────────────────────────────────────
@@ -495,7 +496,7 @@ add_managed_company_model_block() {
         "name = \"DeepSeek V4 Pro\""
         "base_url = \"$COMPANY_BASE_URL\""
         "env_key = \"$DEEPSEEK_KEY_NAME\""
-        "api_backend = \"responses\""
+        "api_backend = \"chat_completions\""
         "context_window = 1000000"
         "max_completion_tokens = 384000"
         "supports_reasoning_effort = true"
@@ -1137,3 +1138,77 @@ main() {
 }
 
 main
+
+# =============================================================================
+#  调研与验证记录
+# =============================================================================
+#
+#  记录目的：
+#  本脚本可脱离仓库单独分发。本节保留配置依据、实测结果和验证边界，避免后续维护者
+#  仅凭模型名称猜测接口类型。记录中不包含 API Key、登录令牌或会话正文。
+#
+#  一、Grok Build 源码确认（本地源码版本 0.2.114）
+#
+#  1. 自定义模型由 [model.<id>] 配置；本脚本实际使用的主要字段包括 model、name、
+#     base_url、env_key、api_backend、context_window、max_completion_tokens、
+#     supports_reasoning_effort、reasoning_effort 和 reasoning_efforts。
+#  2. api_backend 决定请求和响应协议，支持 chat_completions、responses、messages。
+#     客户端不会根据返回 JSON 自动识别协议，也不会在三种协议之间自动转换。
+#  3. chat_completions 请求 /v1/chat/completions，响应使用 created。
+#     responses 请求 /v1/responses，响应对象要求 created_at。
+#  4. Responses 流式事件由 async-openai 类型直接反序列化。Grok Build 的兼容逻辑
+#     只会剔除无法识别的 xAI 工具，不会补 created_at 或 output_text.annotations。
+#  5. 因此 HTTP 200 不代表兼容：响应结构与 api_backend 不一致时，仍会出现
+#     “serialization error: missing field ...”。
+#
+#  二、api.shu.cool 网关非流式实测（2026-07-29）
+#
+#  证据文件：providers/pi/gateway-raw-responses.json
+#  探测脚本：providers/pi/probe_gateway.py
+#  报告不含密钥；当次 19 个探测均收到 HTTP 2xx，但只验证了 stream=false。
+#
+#  1. gpt-5.6-sol、gpt-5.6-terra、gpt-5.6-luna、gpt-5.5、gpt-5.4、
+#     gpt-5.4-mini、gpt-5.3-codex-spark：
+#     /v1/responses 返回 object=response、created_at，并在 output_text 中返回
+#     annotations=[]。
+#  2. grok-4.5：
+#     /v1/responses 返回 object=response、created_at，非流式 Responses 格式完整。
+#  3. deepseek-v4-flash、deepseek-v4-pro：
+#     /v1/chat/completions 返回 object=chat.completion、created，不是 Responses 格式。
+#     所以本脚本将 deepseek-v4-pro 固定为 api_backend="chat_completions"。
+#  4. grok-4.3、grok-build、grok-composer-2.5-fast：
+#     当次通过 /v1/chat/completions 验证。该结论只覆盖这些精确模型编号，不能自动
+#     外推到 grok-4.5-latest、grok-build-latest 或其他带 latest 的别名。
+#
+#  三、Grok CLI 流式运行观察
+#
+#  1. DeepSeek 被配置为 responses 时出现 missing field created_at；现有抓包没有保存
+#     这次失败的原始 /responses 数据，因此不臆测其完整结构。已确认可用的协议是
+#     chat_completions，改用后 deepseek-v4-pro 的实际会话完成。
+#  2. GPT 的非流式探测包含 annotations=[]；实际流式会话先收到首 token，随后报
+#     missing field annotations 并把该轮标记为失败。结合 Responses 类型结构判断，
+#     缺失字段位于后续 SSE 响应对象中，大概率是终止事件；原始失败帧未被日志保存。
+#  3. 若修中转层，应在 Responses SSE 的 response.output[].content[] 中为每个
+#     type=output_text 的对象保证 annotations=[]；不能靠切换 GPT 后端解决。
+#
+#  四、provider-mode 与凭证结论
+#
+#  1. company 模式写入托管模型目录；各分组通过 env_key 读取
+#     SHU_API_KEY、SHU_DEEPSEEK_API_KEY、SHU_GROK_API_KEY，配置文件不落明文 Key。
+#  2. official 模式移除托管模型目录和中转覆盖，恢复官方 grok-4.5，并继续使用
+#     grok login 或 XAI_API_KEY 的官方认证。
+#  3. Grok 进程不会热加载这些配置和环境变量，切换后必须彻底退出并重新启动。
+#
+#  五、本脚本已做的验证
+#
+#  1. macOS Bash 3.2 空数组兼容问题已处理；Bash 语法检查通过。
+#  2. 示例 config.toml.txt 已通过 TOML 解析。
+#  3. 使用临时 GROK_HOME 实际生成 company 配置并断言：
+#     deepseek-v4-pro=chat_completions，gpt-5.6-sol=responses，
+#     grok-4.5=responses。
+#  4. Windows 脚本与 Bash 生成逻辑保持一致，但当前没有 Windows PowerShell
+#     运行环境，尚未在真实 Windows 主机执行端到端验证。
+#
+#  维护原则：
+#  新增或修改模型前，分别验证 /v1/models、目标推理端点、非流式返回和流式 SSE；
+#  不要因为 HTTP 200 或模型名称相似就假设协议兼容。
