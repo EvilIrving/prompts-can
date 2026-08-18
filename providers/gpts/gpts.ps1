@@ -147,8 +147,21 @@ $script:KeyName = 'SHU_API_KEY'
 $script:CompanyProvider = 'shu'
 $script:OfficialProvider = 'openai'
 $script:CompanyBaseUrl = 'https://api.shu.cool/v1'
-$script:ToolVersion = '1.0.2'
+$script:ToolVersion = '1.0.3'
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+# Fields/sections left by other provider setups can mask or override the selected
+# model_provider. gpts.ps1 does not install a custom models.json catalog, so
+# DeepSeek's catalog/login fields are removed instead of rewritten.
+$script:ConflictKeys = @(
+    'model_catalog_json',
+    'preferred_auth_method',
+    'forced_login_method',
+    'profile',
+    'openai_base_url',
+    'oss_provider'
+)
+$script:ConflictNotes = New-Object System.Collections.Generic.List[string]
 
 $script:CompanySettings = @(
     [pscustomobject]@{ Key = 'name'; Line = 'name = "shu company"' },
@@ -333,6 +346,19 @@ function Get-CurrentProvider([string]$Text) {
     return $script:OfficialProvider
 }
 
+function Test-DeepSeekModelLine([string]$Line) {
+    return $Line -match '^\s*model\s*=\s*"deepseek-[A-Za-z0-9_.-]+'
+}
+
+function Test-ConflictSection([string]$Header) {
+    return (
+        $Header -eq 'profiles' -or
+        $Header -like 'profiles.*' -or
+        $Header -eq 'model_providers.deepseek' -or
+        $Header -like 'model_providers.deepseek.*'
+    )
+}
+
 function Assert-ConfigStructure([string]$Text) {
     if ($Text.IndexOf([char]0) -ge 0) { throw 'config.toml contains a NUL character.' }
     [void](Get-CurrentProvider $Text)
@@ -345,6 +371,29 @@ function Assert-ConfigStructure([string]$Text) {
 function Set-ManagedConfig([string]$Text, [string]$Provider) {
     Assert-ConfigStructure $Text
     $lines = @(Get-TomlLines $Text)
+
+    $firstHeader = $lines.Count
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*\[') { $firstHeader = $i; break }
+    }
+
+    $kept = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($i -lt $firstHeader) {
+            $lineKey = ''
+            if ($lines[$i] -match '^\s*([^=]+?)\s*=') { $lineKey = $Matches[1].Trim() }
+            if ($lineKey -and $script:ConflictKeys -contains $lineKey) {
+                $script:ConflictNotes.Add("top-level $lineKey")
+                continue
+            }
+            if (Test-DeepSeekModelLine $lines[$i]) {
+                $script:ConflictNotes.Add('top-level model (DeepSeek model)')
+                continue
+            }
+        }
+        [void]$kept.Add($lines[$i])
+    }
+    $lines = @($kept.ToArray())
 
     $firstHeader = $lines.Count
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -410,6 +459,24 @@ function Set-ManagedConfig([string]$Text, [string]$Provider) {
         $lines = $prefix + $section + $suffix
     }
 
+    # Remove profile and old DeepSeek provider sections left by other setups.
+    $kept = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*\[') {
+            $header = ''
+            if ($lines[$i] -match '^\[([^\]]+)\]') { $header = $Matches[1].Trim() }
+            if (Test-ConflictSection $header) {
+                $script:ConflictNotes.Add("section [$header]")
+                $i++
+                while ($i -lt $lines.Count -and $lines[$i] -notmatch '^\s*\[') { $i++ }
+                if ($i -lt $lines.Count) { $i-- }
+                continue
+            }
+        }
+        [void]$kept.Add($lines[$i])
+    }
+    $lines = @($kept.ToArray())
+
     $result = ($lines -join [Environment]::NewLine).TrimEnd() + [Environment]::NewLine
     Assert-ConfigStructure $result
     if ((Get-CurrentProvider $result) -ne $Provider) { throw 'Provider verification failed before writing config.toml.' }
@@ -448,6 +515,7 @@ function Write-ConfigAtomic([string]$Text) {
 
 function Set-Provider([string]$Provider) {
     Invoke-WithConfigLock {
+        $script:ConflictNotes.Clear()
         $current = Get-ConfigText
         $updated = Set-ManagedConfig $current $Provider
         if ($updated -eq $current) {
@@ -456,6 +524,9 @@ function Set-Provider([string]$Provider) {
         }
         $backup = Write-ConfigAtomic $updated
         if ($backup) { Write-Info "Backup: $backup" }
+        foreach ($note in $script:ConflictNotes) {
+            Write-Warn "Removed conflicting config entry: $note"
+        }
     }
 }
 
@@ -849,6 +920,8 @@ function Show-Help {
 说明:
   - 不需要管理员
   - install 会写入用户 PATH，并尝试解除下载封锁
+  - 切换时会清理旧 DeepSeek 安装、profile/global override 等冲突字段
+  - 不写入 models.json，也不安装自定义 ChatGPT Desktop 模型目录
   - 配置有备份与原子写入；桌面端不会热加载，必须重启应用
   - 完整说明也写在本 .ps1 文件最顶部（可用记事本打开）
 

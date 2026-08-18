@@ -149,6 +149,8 @@ readonly COMPANY_MODEL_IDS=(
     "gpt-5.5"
     "gpt-5.4"
     "deepseek-v4-pro"
+    "deepseek-v4-flash"
+    "grok-4.6"
     "grok-4.5"
     "grok-4.5-latest"
     "grok-build-latest"
@@ -224,28 +226,11 @@ get_config_text() {
     [[ -f "$CONFIG_TOML" ]] && cat "$CONFIG_TOML" || echo ""
 }
 
-get_toml_lines() {
-    local text="${1:-}"
-    # Treat empty / whitespace-only as no lines
-    [[ -z "${text//[[:space:]]/}" ]] && return
-    local lines=()
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        lines+=("$line")
-    done <<<"$text"
-    while [[ ${#lines[@]} -gt 0 && -z "${lines[${#lines[@]}-1]}" ]]; do
-        unset 'lines[${#lines[@]}-1]'
-    done
-    if [[ ${#lines[@]} -eq 0 ]]; then
-        return
-    fi
-    printf '%s\n' "${lines[@]}"
-}
-
 # Read [models].default (Grok's active model id for new sessions)
 get_current_default() {
     local text="$1"
     local in_models=false line
-    while IFS= read -r line; do
+    while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^[[:space:]]*\[models\][[:space:]]*(#.*)?$ ]]; then
             in_models=true
             continue
@@ -262,7 +247,7 @@ get_current_default() {
             fi
             die "The [models].default value in config.toml is not a valid quoted string."
         fi
-    done < <(get_toml_lines "$text")
+    done <<<"$text"
     echo "$OFFICIAL_MODEL"
 }
 
@@ -286,8 +271,9 @@ assert_config_structure() {
     [[ "$starts" == "$ends" && "$starts" -le 1 ]] || die "config.toml contains an incomplete groks-managed catalog block."
 }
 
-# Working buffer for config lines (global: bash 3.2 has no nameref)
+# Working buffers for config edits (global: bash 3.2 has no nameref)
 __cfg_lines=()
+__managed_result=""
 
 # Set or update a quoted string setting in [models].
 upsert_models_string_setting() {
@@ -377,7 +363,9 @@ remove_managed_model_block() {
         new_lines+=("${__cfg_lines[@]:$((end+1))}")
     fi
     while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[${#new_lines[@]}-1]}" ]]; do
-        unset 'new_lines[${#new_lines[@]}-1]'
+        local last_index
+        last_index=$((${#new_lines[@]} - 1))
+        unset "new_lines[$last_index]"
     done
     while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[0]}" ]]; do
         if [[ ${#new_lines[@]} -eq 1 ]]; then
@@ -399,6 +387,7 @@ is_company_model_header() {
     compact="${compact//\"/}"
     for model_id in "${COMPANY_MODEL_IDS[@]}"; do
         [[ "$compact" == "[model.$model_id]" ]] && return 0
+        [[ "$compact" == "[[model.${model_id}.reasoning_efforts]]" ]] && return 0
     done
     return 1
 }
@@ -418,7 +407,9 @@ remove_company_model_sections() {
         done
     fi
     while [[ ${#new_lines[@]} -gt 0 && -z "${new_lines[${#new_lines[@]}-1]}" ]]; do
-        unset 'new_lines[${#new_lines[@]}-1]'
+        local last_index
+        last_index=$((${#new_lines[@]} - 1))
+        unset "new_lines[$last_index]"
     done
     if [[ ${#new_lines[@]} -gt 0 ]]; then
         __cfg_lines=("${new_lines[@]}")
@@ -427,131 +418,84 @@ remove_company_model_sections() {
     fi
 }
 
+add_model_base() {
+    local model_id="$1" model_name="$2" key_name="$3" backend="$4" context="$5" max_tokens="$6"
+    __cfg_lines+=(
+        "[model.\"$model_id\"]"
+        "model = \"$model_id\""
+        "name = \"$model_name\""
+        "base_url = \"$COMPANY_BASE_URL\""
+        "env_key = \"$key_name\""
+        "api_backend = \"$backend\""
+        "context_window = $context"
+        "max_completion_tokens = $max_tokens"
+        "supports_reasoning_effort = true"
+        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
+    )
+}
+
+add_reasoning_effort_table() {
+    local model_id="$1" values="$2"
+    local value label default
+    for value in $values; do
+        case "$value" in
+            none) label="None" ;;
+            low) label="Low Effort" ;;
+            medium) label="Medium Effort" ;;
+            high) label="High Effort" ;;
+            xhigh) label="Extra High Effort" ;;
+            max) label="Max Effort" ;;
+            *) die "Unsupported reasoning effort value: $value" ;;
+        esac
+        default=false
+        [[ "$value" == "$DEFAULT_REASONING_EFFORT" ]] && default=true
+        __cfg_lines+=(
+            "[[model.\"$model_id\".reasoning_efforts]]"
+            "value = \"$value\""
+            "label = \"$label\""
+            "default = $default"
+            ""
+        )
+    done
+}
+
 add_managed_company_model_block() {
     if [[ ${#__cfg_lines[@]} -gt 0 ]]; then __cfg_lines+=(""); fi
-    __cfg_lines+=(
-        "$MODEL_BLOCK_START"
-        "[model.\"gpt-5.6-sol\"]"
-        "model = \"gpt-5.6-sol\""
-        "name = \"GPT-5.6 Sol\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$OPENAI_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 1050000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
-        ""
-        "[model.\"gpt-5.6-terra\"]"
-        "model = \"gpt-5.6-terra\""
-        "name = \"GPT-5.6 Terra\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$OPENAI_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 1050000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
-        ""
-        "[model.\"gpt-5.6-luna\"]"
-        "model = \"gpt-5.6-luna\""
-        "name = \"GPT-5.6 Luna\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$OPENAI_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 1050000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
-        ""
-        "[model.\"gpt-5.5\"]"
-        "model = \"gpt-5.5\""
-        "name = \"GPT-5.5\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$OPENAI_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 1050000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\"]"
-        ""
-        "[model.\"gpt-5.4\"]"
-        "model = \"gpt-5.4\""
-        "name = \"GPT-5.4\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$OPENAI_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 1050000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\"]"
-        ""
-        "[model.deepseek-v4-pro]"
-        "model = \"deepseek-v4-pro\""
-        "name = \"DeepSeek V4 Pro\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$DEEPSEEK_KEY_NAME\""
-        "api_backend = \"chat_completions\""
-        "context_window = 1000000"
-        "max_completion_tokens = 384000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
-        ""
-        "[model.\"grok-4.5\"]"
-        "model = \"grok-4.5\""
-        "name = \"Grok 4.5\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$GROK_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 500000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
-        ""
-        "[model.\"grok-4.5-latest\"]"
-        "model = \"grok-4.5-latest\""
-        "name = \"Grok 4.5 Latest\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$GROK_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 500000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
-        ""
-        "[model.grok-build-latest]"
-        "model = \"grok-build-latest\""
-        "name = \"Grok Build Latest\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$GROK_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 256000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\"]"
-        ""
-        "[model.\"grok-composer-2.5-fast\"]"
-        "model = \"grok-composer-2.5-fast\""
-        "name = \"Grok Composer 2.5 Fast\""
-        "base_url = \"$COMPANY_BASE_URL\""
-        "env_key = \"$GROK_KEY_NAME\""
-        "api_backend = \"responses\""
-        "context_window = 500000"
-        "max_completion_tokens = 128000"
-        "supports_reasoning_effort = true"
-        "reasoning_effort = \"$DEFAULT_REASONING_EFFORT\""
-        "reasoning_efforts = [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"]"
-        "$MODEL_BLOCK_END"
-    )
+    __cfg_lines+=("$MODEL_BLOCK_START")
+
+    add_model_base "gpt-5.6-sol" "GPT-5.6 Sol" "$OPENAI_KEY_NAME" "responses" 1050000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "gpt-5.6-sol" "none low medium high xhigh max"
+
+    add_model_base "gpt-5.6-terra" "GPT-5.6 Terra" "$OPENAI_KEY_NAME" "responses" 1050000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "gpt-5.6-terra" "none low medium high xhigh max"
+
+    add_model_base "gpt-5.6-luna" "GPT-5.6 Luna" "$OPENAI_KEY_NAME" "responses" 1050000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "gpt-5.6-luna" "none low medium high xhigh max"
+
+    add_model_base "gpt-5.5" "GPT-5.5" "$OPENAI_KEY_NAME" "responses" 1050000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "gpt-5.5" "none low medium high xhigh"
+
+    add_model_base "deepseek-v4-pro" "DeepSeek V4 Pro" "$DEEPSEEK_KEY_NAME" "chat_completions" 1000000 384000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "deepseek-v4-pro" "low medium high xhigh max"
+
+    add_model_base "deepseek-v4-flash" "DeepSeek V4 Flash" "$DEEPSEEK_KEY_NAME" "responses" 1000000 384000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "deepseek-v4-flash" "low medium high xhigh max"
+
+    add_model_base "grok-4.6" "Grok 4.6" "$GROK_KEY_NAME" "responses" 500000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "grok-4.6" "low medium high xhigh"
+
+    add_model_base "grok-4.5" "Grok 4.5" "$GROK_KEY_NAME" "responses" 500000 128000
+    __cfg_lines+=("")
+    add_reasoning_effort_table "grok-4.5" "low medium high xhigh"
+
+    __cfg_lines+=("$MODEL_BLOCK_END")
 }
 
 # ── Config editing ──────────────────────────────────────────────────
@@ -561,10 +505,10 @@ set_managed_config() {
 
     __cfg_lines=()
     local line
-    if [[ -n "${text//[[:space:]]/}" ]]; then
+    if grep -q '[^[:space:]]' <<<"$text"; then
         while IFS= read -r line || [[ -n "$line" ]]; do
             __cfg_lines+=("$line")
-        done < <(get_toml_lines "$text")
+        done <<<"$text"
     fi
 
     remove_managed_model_block
@@ -591,7 +535,7 @@ set_managed_config() {
     else
         [[ "$verified" == "$OFFICIAL_MODEL" ]] || die "Default model verification failed before writing config.toml (got: $verified)."
     fi
-    echo "$result"
+    __managed_result="${result%$'\n'}"
 }
 
 # ── Atomic write ────────────────────────────────────────────────────
@@ -636,7 +580,8 @@ set_provider_impl() {
     local mode="$1"
     local current updated
     current=$(get_config_text) || return
-    updated=$(set_managed_config "$current" "$mode") || return
+    set_managed_config "$current" "$mode" || return
+    updated="$__managed_result"
     if [[ "$updated" == "$current" ]]; then
         info "Configuration is already up to date; no backup was created."
     else

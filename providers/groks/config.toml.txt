@@ -36,6 +36,7 @@ enabled = [
 ]
 
 # Grok Build 0.2.114 不支持 ultra，因此 GPT-5.6 在这里最多配置到 max。
+
 # groks-managed-catalog-start
 [model."gpt-5.6-sol"]
 model = "gpt-5.6-sol"
@@ -47,7 +48,36 @@ context_window = 1050000
 max_completion_tokens = 128000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "none"
+label = "None"
+default = false
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[[model."gpt-5.6-sol".reasoning_efforts]]
+value = "max"
+label = "Max Effort"
+default = false
 
 [model."gpt-5.6-terra"]
 model = "gpt-5.6-terra"
@@ -59,7 +89,36 @@ context_window = 1050000
 max_completion_tokens = 128000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "none"
+label = "None"
+default = false
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[[model."gpt-5.6-terra".reasoning_efforts]]
+value = "max"
+label = "Max Effort"
+default = false
 
 [model."gpt-5.6-luna"]
 model = "gpt-5.6-luna"
@@ -71,7 +130,36 @@ context_window = 1050000
 max_completion_tokens = 128000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "none"
+label = "None"
+default = false
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[[model."gpt-5.6-luna".reasoning_efforts]]
+value = "max"
+label = "Max Effort"
+default = false
 
 [model."gpt-5.5"]
 model = "gpt-5.5"
@@ -83,21 +171,33 @@ context_window = 1050000
 max_completion_tokens = 128000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh"]
 
-[model."gpt-5.4"]
-model = "gpt-5.4"
-name = "GPT-5.4"
-base_url = "https://api.shu.cool/v1"
-env_key = "SHU_API_KEY"
-api_backend = "responses"
-context_window = 1050000
-max_completion_tokens = 128000
-supports_reasoning_effort = true
-reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh"]
+[[model."gpt-5.5".reasoning_efforts]]
+value = "none"
+label = "None"
+default = false
 
-[model.deepseek-v4-pro]
+[[model."gpt-5.5".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."gpt-5.5".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."gpt-5.5".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."gpt-5.5".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[model."deepseek-v4-pro"]
 model = "deepseek-v4-pro"
 name = "DeepSeek V4 Pro"
 base_url = "https://api.shu.cool/v1"
@@ -107,7 +207,98 @@ context_window = 1000000
 max_completion_tokens = 384000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+
+[[model."deepseek-v4-pro".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."deepseek-v4-pro".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."deepseek-v4-pro".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."deepseek-v4-pro".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[[model."deepseek-v4-pro".reasoning_efforts]]
+value = "max"
+label = "Max Effort"
+default = false
+
+[model."deepseek-v4-flash"]
+model = "deepseek-v4-flash"
+name = "DeepSeek V4 Flash"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_DEEPSEEK_API_KEY"
+api_backend = "responses"
+context_window = 1000000
+max_completion_tokens = 384000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+
+[[model."deepseek-v4-flash".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."deepseek-v4-flash".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."deepseek-v4-flash".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."deepseek-v4-flash".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
+[[model."deepseek-v4-flash".reasoning_efforts]]
+value = "max"
+label = "Max Effort"
+default = false
+
+[model."grok-4.6"]
+model = "grok-4.6"
+name = "Grok 4.6"
+base_url = "https://api.shu.cool/v1"
+env_key = "SHU_GROK_API_KEY"
+api_backend = "responses"
+context_window = 500000
+max_completion_tokens = 128000
+supports_reasoning_effort = true
+reasoning_effort = "high"
+
+[[model."grok-4.6".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
+
+[[model."grok-4.6".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
+
+[[model."grok-4.6".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."grok-4.6".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
 
 [model."grok-4.5"]
 model = "grok-4.5"
@@ -119,41 +310,25 @@ context_window = 500000
 max_completion_tokens = 128000
 supports_reasoning_effort = true
 reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high"]
 
-[model."grok-4.5-latest"]
-model = "grok-4.5-latest"
-name = "Grok 4.5 Latest"
-base_url = "https://api.shu.cool/v1"
-env_key = "SHU_GROK_API_KEY"
-api_backend = "responses"
-context_window = 500000
-max_completion_tokens = 128000
-supports_reasoning_effort = true
-reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high"]
+[[model."grok-4.5".reasoning_efforts]]
+value = "low"
+label = "Low Effort"
+default = false
 
-[model.grok-build-latest]
-model = "grok-build-latest"
-name = "Grok Build Latest"
-base_url = "https://api.shu.cool/v1"
-env_key = "SHU_GROK_API_KEY"
-api_backend = "responses"
-context_window = 256000
-max_completion_tokens = 128000
-supports_reasoning_effort = true
-reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high"]
+[[model."grok-4.5".reasoning_efforts]]
+value = "medium"
+label = "Medium Effort"
+default = false
 
-[model."grok-composer-2.5-fast"]
-model = "grok-composer-2.5-fast"
-name = "Grok Composer 2.5 Fast"
-base_url = "https://api.shu.cool/v1"
-env_key = "SHU_GROK_API_KEY"
-api_backend = "responses"
-context_window = 500000
-max_completion_tokens = 128000
-supports_reasoning_effort = true
-reasoning_effort = "high"
-reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]
+[[model."grok-4.5".reasoning_efforts]]
+value = "high"
+label = "High Effort"
+default = true
+
+[[model."grok-4.5".reasoning_efforts]]
+value = "xhigh"
+label = "Extra High Effort"
+default = false
+
 # groks-managed-catalog-end

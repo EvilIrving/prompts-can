@@ -188,6 +188,8 @@ $script:CompanyModelIds = @(
     'gpt-5.5',
     'gpt-5.4',
     'deepseek-v4-pro',
+    'deepseek-v4-flash',
+    'grok-4.6',
     'grok-4.5',
     'grok-4.5-latest',
     'grok-build-latest',
@@ -494,6 +496,7 @@ function Test-CompanyModelHeader([string]$Line) {
     $compact = ($Line -replace '\s', '') -replace '"', ''
     foreach ($modelId in $script:CompanyModelIds) {
         if ($compact -eq "[model.$modelId]") { return $true }
+        if ($compact -eq ("[[model." + $modelId + ".reasoning_efforts]]")) { return $true }
     }
     return $false
 }
@@ -518,132 +521,85 @@ function Remove-CompanyModelSections([string[]]$Lines) {
     return $out
 }
 
+function Add-ModelBase([string[]]$Lines, [string]$ModelId, [string]$ModelName, [string]$KeyName, [string]$Backend, [int]$ContextWindow, [int]$MaxCompletionTokens) {
+    $out = @($Lines)
+    $out += @(
+        '[model."' + $ModelId + '"]'
+        'model = "' + $ModelId + '"'
+        'name = "' + $ModelName + '"'
+        "base_url = `"$($script:CompanyBaseUrl)`""
+        "env_key = `"$KeyName`""
+        'api_backend = "' + $Backend + '"'
+        "context_window = $ContextWindow"
+        "max_completion_tokens = $MaxCompletionTokens"
+        'supports_reasoning_effort = true'
+        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
+    )
+    return $out
+}
+
+function Add-ReasoningEffortTable([string[]]$Lines, [string]$ModelId, [string[]]$Values) {
+    $out = @($Lines)
+    foreach ($value in $Values) {
+        switch ($value) {
+            'none' { $label = 'None' }
+            'low' { $label = 'Low Effort' }
+            'medium' { $label = 'Medium Effort' }
+            'high' { $label = 'High Effort' }
+            'xhigh' { $label = 'Extra High Effort' }
+            'max' { $label = 'Max Effort' }
+            default { throw "Unsupported reasoning effort value: $value" }
+        }
+        $defaultText = if ($value -eq $script:DefaultReasoningEffort) { 'true' } else { 'false' }
+        $out += @(
+            '[[model."' + $ModelId + '".reasoning_efforts]]'
+            'value = "' + $value + '"'
+            'label = "' + $label + '"'
+            "default = $defaultText"
+        )
+        $out += ''
+    }
+    return $out
+}
+
 function Add-ManagedCompanyModelBlock([string[]]$Lines) {
     $out = @($Lines)
     if ($out.Count -gt 0) { $out += '' }
-    $out += @(
-        $script:ModelBlockStart
-        '[model."gpt-5.6-sol"]'
-        'model = "gpt-5.6-sol"'
-        'name = "GPT-5.6 Sol"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:OpenAIKeyName)`""
-        'api_backend = "responses"'
-        'context_window = 1050000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
-        ''
-        '[model."gpt-5.6-terra"]'
-        'model = "gpt-5.6-terra"'
-        'name = "GPT-5.6 Terra"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:OpenAIKeyName)`""
-        'api_backend = "responses"'
-        'context_window = 1050000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
-        ''
-        '[model."gpt-5.6-luna"]'
-        'model = "gpt-5.6-luna"'
-        'name = "GPT-5.6 Luna"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:OpenAIKeyName)`""
-        'api_backend = "responses"'
-        'context_window = 1050000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
-        ''
-        '[model."gpt-5.5"]'
-        'model = "gpt-5.5"'
-        'name = "GPT-5.5"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:OpenAIKeyName)`""
-        'api_backend = "responses"'
-        'context_window = 1050000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh"]'
-        ''
-        '[model."gpt-5.4"]'
-        'model = "gpt-5.4"'
-        'name = "GPT-5.4"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:OpenAIKeyName)`""
-        'api_backend = "responses"'
-        'context_window = 1050000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh"]'
-        ''
-        '[model.deepseek-v4-pro]'
-        'model = "deepseek-v4-pro"'
-        'name = "DeepSeek V4 Pro"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:DeepSeekKeyName)`""
-        'api_backend = "chat_completions"'
-        'context_window = 1000000'
-        'max_completion_tokens = 384000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
-        ''
-        '[model."grok-4.5"]'
-        'model = "grok-4.5"'
-        'name = "Grok 4.5"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:KeyName)`""
-        'api_backend = "responses"'
-        'context_window = 500000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high"]'
-        ''
-        '[model."grok-4.5-latest"]'
-        'model = "grok-4.5-latest"'
-        'name = "Grok 4.5 Latest"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:KeyName)`""
-        'api_backend = "responses"'
-        'context_window = 500000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high"]'
-        ''
-        '[model.grok-build-latest]'
-        'model = "grok-build-latest"'
-        'name = "Grok Build Latest"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:KeyName)`""
-        'api_backend = "responses"'
-        'context_window = 256000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high"]'
-        ''
-        '[model."grok-composer-2.5-fast"]'
-        'model = "grok-composer-2.5-fast"'
-        'name = "Grok Composer 2.5 Fast"'
-        "base_url = `"$($script:CompanyBaseUrl)`""
-        "env_key = `"$($script:KeyName)`""
-        'api_backend = "responses"'
-        'context_window = 500000'
-        'max_completion_tokens = 128000'
-        'supports_reasoning_effort = true'
-        "reasoning_effort = `"$($script:DefaultReasoningEffort)`""
-        'reasoning_efforts = ["low", "medium", "high", "xhigh", "max"]'
-        $script:ModelBlockEnd
-    )
+    $out += $script:ModelBlockStart
+
+    $out = @(Add-ModelBase $out 'gpt-5.6-sol' 'GPT-5.6 Sol' $script:OpenAIKeyName 'responses' 1050000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'gpt-5.6-sol' @('none', 'low', 'medium', 'high', 'xhigh', 'max'))
+
+    $out = @(Add-ModelBase $out 'gpt-5.6-terra' 'GPT-5.6 Terra' $script:OpenAIKeyName 'responses' 1050000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'gpt-5.6-terra' @('none', 'low', 'medium', 'high', 'xhigh', 'max'))
+
+    $out = @(Add-ModelBase $out 'gpt-5.6-luna' 'GPT-5.6 Luna' $script:OpenAIKeyName 'responses' 1050000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'gpt-5.6-luna' @('none', 'low', 'medium', 'high', 'xhigh', 'max'))
+
+    $out = @(Add-ModelBase $out 'gpt-5.5' 'GPT-5.5' $script:OpenAIKeyName 'responses' 1050000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'gpt-5.5' @('none', 'low', 'medium', 'high', 'xhigh'))
+
+    $out = @(Add-ModelBase $out 'deepseek-v4-pro' 'DeepSeek V4 Pro' $script:DeepSeekKeyName 'chat_completions' 1000000 384000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'deepseek-v4-pro' @('low', 'medium', 'high', 'xhigh', 'max'))
+
+    $out = @(Add-ModelBase $out 'deepseek-v4-flash' 'DeepSeek V4 Flash' $script:DeepSeekKeyName 'responses' 1000000 384000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'deepseek-v4-flash' @('low', 'medium', 'high', 'xhigh', 'max'))
+
+    $out = @(Add-ModelBase $out 'grok-4.6' 'Grok 4.6' $script:KeyName 'responses' 500000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'grok-4.6' @('low', 'medium', 'high', 'xhigh'))
+
+    $out = @(Add-ModelBase $out 'grok-4.5' 'Grok 4.5' $script:KeyName 'responses' 500000 128000)
+    $out += ''
+    $out = @(Add-ReasoningEffortTable $out 'grok-4.5' @('low', 'medium', 'high', 'xhigh'))
+
+    $out += $script:ModelBlockEnd
     return $out
 }
 

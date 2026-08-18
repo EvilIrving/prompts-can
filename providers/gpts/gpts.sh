@@ -111,6 +111,12 @@ OFFICIAL_PROVIDER="openai"
 COMPANY_BASE_URL="https://api.shu.cool/v1"
 TOOL_VERSION="1.2.0"
 
+# Fields/sections left by other provider setups can mask or override the selected
+# model_provider. gpts.sh does not install a custom models.json catalog, so
+# DeepSeek's catalog/login fields are removed instead of rewritten.
+readonly CONFLICT_KEYS="model_catalog_json preferred_auth_method forced_login_method profile openai_base_url oss_provider"
+readonly DEEPSEEK_MODEL_RE='^[[:space:]]*model[[:space:]]*=[[:space:]]*"deepseek-[A-Za-z0-9_.-]+'
+
 # ── Managed provider settings (mirrors $script:CompanySettings) ────
 # Each entry: key|line (pipe-delimited, to avoid bash array-of-structs)
 readonly COMPANY_SETTINGS=(
@@ -150,6 +156,7 @@ LOCK_DIR="$CODEX_HOME/.setup-shu.lock"
 ok()   { if $NO_COLOR; then echo "[OK]  $*"; else printf '\033[32m%s\033[0m\n' "$*"; fi; }
 info() { if $NO_COLOR; then echo "[INFO] $*"; else printf '\033[36m%s\033[0m\n' "$*"; fi; }
 warn() { if $NO_COLOR; then echo "[WARN] $*"; else printf '\033[33m%s\033[0m\n' "$*"; fi; }
+warn_err() { if $NO_COLOR; then echo "[WARN] $*" >&2; else printf '\033[33m%s\033[0m\n' "$*" >&2; fi; }
 err()  { printf '\033[31m[ERR]  %s\033[0m\n' "$*" >&2; }
 die()  { err "$@"; exit 1; }
 
@@ -200,6 +207,22 @@ get_toml_lines() {
     printf '%s\n' "${lines[@]}"
 }
 
+trim_str() {
+    local s="$1"
+    s="${s#"${s%%[![:space:]]*}"}"
+    s="${s%"${s##*[![:space:]]}"}"
+    printf '%s' "$s"
+}
+
+line_key() {
+    local line="$1" key
+    line=$(trim_str "$line")
+    [[ "$line" != *=* ]] && return 1
+    key=$(trim_str "${line%%=*}")
+    [[ -n "$key" ]] || return 1
+    printf '%s' "$key"
+}
+
 get_current_provider() {
     local text="$1" line provider_lines=()
     while IFS= read -r line; do
@@ -243,10 +266,35 @@ set_managed_config() {
     local text="$1" provider="$2"
     assert_config_structure "$text"
 
-    local lines=() line first_header provider_line_idx section_start
+    local lines=() line first_header provider_line_idx section_start cleanup_action="Removed"
+    $DRY_RUN && cleanup_action="Would remove"
     while IFS= read -r line; do lines+=("$line"); done < <(get_toml_lines "$text")
 
     # Locate first TOML section header
+    first_header=${#lines[@]}
+    for i in "${!lines[@]}"; do
+        if [[ "${lines[$i]}" =~ ^[[:space:]]*\[ ]]; then first_header=$i; break; fi
+    done
+
+    # Remove top-level keys left by other provider setups. DeepSeek model lines
+    # are only removed when they clearly reference a DeepSeek slug; unknown
+    # model choices such as official ChatGPT models are preserved.
+    local kept_lines=() key
+    for ((i=0; i<${#lines[@]}; i++)); do
+        if (( i < first_header )); then
+            key=$(line_key "${lines[$i]}") || true
+            if [[ -n "$key" && " $CONFLICT_KEYS " == *" $key "* ]]; then
+                warn_err "$cleanup_action conflicting config entry: top-level $key"
+                continue
+            fi
+            if [[ "${lines[$i]}" =~ $DEEPSEEK_MODEL_RE ]]; then
+                warn_err "$cleanup_action conflicting config entry: top-level model (DeepSeek model)"
+                continue
+            fi
+        fi
+        kept_lines+=("${lines[$i]}")
+    done
+    lines=("${kept_lines[@]}")
     first_header=${#lines[@]}
     for i in "${!lines[@]}"; do
         if [[ "${lines[$i]}" =~ ^[[:space:]]*\[ ]]; then first_header=$i; break; fi
@@ -264,6 +312,33 @@ set_managed_config() {
     else
         lines=("model_provider = \"$provider\"" "${lines[@]}")
     fi
+
+    # Remove profile and old DeepSeek provider sections left by other setups.
+    local kept2=() header trimmed
+    for ((i=0; i<${#lines[@]}; i++)); do
+        trimmed=$(trim_str "${lines[$i]}")
+        if [[ "$trimmed" == '['* ]]; then
+            header="${trimmed#[}"
+            header="${header%%]*}"
+            header=$(trim_str "$header")
+            header="${header#\"}"; header="${header%\"}"
+            header="${header#\'}"; header="${header%\'}"
+            case "$header" in
+                profiles|profiles.*|model_providers.deepseek|model_providers.deepseek.*)
+                    warn_err "$cleanup_action conflicting config entry: section [$header]"
+                    i=$((i+1))
+                    while (( i < ${#lines[@]} )); do
+                        trimmed=$(trim_str "${lines[$i]}")
+                        [[ "$trimmed" == '['* ]] && { i=$((i-1)); break; }
+                        i=$((i+1))
+                    done
+                    continue
+                    ;;
+            esac
+        fi
+        kept2+=("${lines[$i]}")
+    done
+    lines=("${kept2[@]}")
 
     # Manage [model_providers.shu] section
     local section_starts=()
@@ -658,6 +733,8 @@ show_help() {
 意图:
   在官方 OpenAI 与公司中转 ${COMPANY_BASE_URL} 之间切换 Codex provider。
   配置: ~/.codex/config.toml    Key: ${KEY_NAME}（与 groks 共用）
+  切换时会清理旧 DeepSeek 安装、profile/global override 等冲突字段；
+  不写入 models.json，也不安装自定义 ChatGPT Desktop 模型目录。
 
 推荐流程:
   ./gpts.sh env
