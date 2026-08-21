@@ -9,6 +9,7 @@ export const EXIT = {
 	error: 1,
 	paused: 2,
 	blocked: 3,
+	analysisRequired: 4,
 };
 
 export function success(command, data, extras = {}) {
@@ -77,8 +78,11 @@ export function parseCommonFlags(argv) {
 	return flags;
 }
 
-export function exitForBarrier(reason) {
-	if (reason === "paywall") return EXIT.blocked;
-	if (reason === "human-verification" || reason === "login-required") return EXIT.paused;
+export function exitForBarrier(reason, status = null) {
+	if (status === "analysis_required") return EXIT.analysisRequired;
+	if (status === "paused") return EXIT.paused;
+	if (status === "blocked") return EXIT.blocked;
+	if (["paywall", "geo_restriction", "legal_restriction", "access_denied"].includes(reason)) return EXIT.blocked;
+	if (["human-verification", "login-required", "authentication_required"].includes(reason)) return EXIT.paused;
 	return EXIT.error;
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import puppeteer from "puppeteer-core";
+import { detectEnvironment } from "./lib/platform.js";
 
 const args = process.argv.slice(2);
 const profileArg = args.find((arg) => arg === "--profile" || arg.startsWith("--profile="));
@@ -22,10 +22,37 @@ if (invalid.length > 0 || args.includes("--help")) {
 }
 
 const PORT = Number(process.env.BROWSER_TOOLS_PORT || 9222);
-const CACHE_ROOT = path.join(os.homedir(), ".cache", "browser-tools");
+const environment = detectEnvironment();
+const CACHE_ROOT = environment.cacheRoot;
 const USER_DATA_DIR = path.join(CACHE_ROOT, useProfile ? "profile-copy" : "fresh-profile");
-const CHROME_DATA_DIR = process.env.BROWSER_TOOLS_CHROME_DATA_DIR || path.join(os.homedir(), "Library", "Application Support", "Google", "Chrome");
-const CHROME_BINARY = process.env.BROWSER_TOOLS_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME_DATA_DIR = environment.chromeDataDir;
+const chromeCandidates = environment.chromeCandidates;
+const CHROME_BINARY = chromeCandidates.find((candidate) => fs.existsSync(candidate)) || chromeCandidates[0];
+
+const excludedProfileEntries = new Set([
+	"Cache", "Code Cache", "GPUCache", "Sessions", "Crashpad", "GrShaderCache", "ShaderCache",
+]);
+
+function copyProfileDirectory(source, destination) {
+	let skipped = 0;
+	for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+		if (excludedProfileEntries.has(entry.name) || entry.name.startsWith("Singleton")) continue;
+		const sourcePath = path.join(source, entry.name);
+		const destinationPath = path.join(destination, entry.name);
+		try {
+			if (entry.isDirectory()) {
+				fs.mkdirSync(destinationPath, { recursive: true });
+				skipped += copyProfileDirectory(sourcePath, destinationPath);
+			} else if (entry.isFile()) {
+				fs.copyFileSync(sourcePath, destinationPath);
+			}
+		} catch (error) {
+			if (!["EBUSY", "EACCES", "EPERM"].includes(error.code)) throw error;
+			skipped += 1;
+		}
+	}
+	return skipped;
+}
 
 try {
 	const browser = await puppeteer.connect({
@@ -37,8 +64,8 @@ try {
 	process.exit(0);
 } catch {}
 
-if (!fs.existsSync(CHROME_BINARY)) {
-	console.error(`Chrome executable not found: ${CHROME_BINARY}`);
+if (!CHROME_BINARY || !fs.existsSync(CHROME_BINARY)) {
+	console.error(`Chrome executable not found for ${environment.platformName}.`);
 	console.error("Set BROWSER_TOOLS_CHROME to the Chrome executable path.");
 	process.exit(1);
 }
@@ -49,8 +76,9 @@ fs.mkdirSync(USER_DATA_DIR, { recursive: true });
 let profileName = "Default";
 
 if (useProfile) {
-	if (!fs.existsSync(CHROME_DATA_DIR)) {
+	if (!CHROME_DATA_DIR || !fs.existsSync(CHROME_DATA_DIR)) {
 		console.error(`Chrome profile directory not found: ${CHROME_DATA_DIR}`);
+		console.error("Set BROWSER_TOOLS_CHROME_DATA_DIR to the Chrome profile root.");
 		process.exit(1);
 	}
 	const explicitName = profileArg.includes("=") ? profileArg.slice(profileArg.indexOf("=") + 1) : "";
@@ -69,16 +97,15 @@ if (useProfile) {
 		process.exit(1);
 	}
 
-	console.log(`Syncing Chrome profile '${profileName}' into an isolated local copy...`);
-	fs.mkdirSync(path.join(USER_DATA_DIR, profileName), { recursive: true });
-	const sync = spawnSync("rsync", [
-		"-a", "--delete",
-		"--exclude=Cache/", "--exclude=Code Cache/", "--exclude=GPUCache/", "--exclude=Sessions/",
-		"--exclude=Crashpad/", "--exclude=Singleton*",
-		`${sourceProfile}/`, `${path.join(USER_DATA_DIR, profileName)}/`,
-	], { stdio: "inherit" });
-	if (sync.status !== 0) {
-		console.error("Could not copy the Chrome profile with rsync.");
+	console.log(`Copying Chrome profile '${profileName}' into an isolated local profile...`);
+	const destinationProfile = path.join(USER_DATA_DIR, profileName);
+	fs.rmSync(destinationProfile, { recursive: true, force: true });
+	fs.mkdirSync(destinationProfile, { recursive: true });
+	try {
+		const skipped = copyProfileDirectory(sourceProfile, destinationProfile);
+		if (skipped > 0) console.warn(`Skipped ${skipped} locked profile file(s). Close regular Chrome and retry with --reset for the most complete copy.`);
+	} catch (error) {
+		console.error(`Could not copy the Chrome profile: ${error.message}`);
 		process.exit(1);
 	}
 }

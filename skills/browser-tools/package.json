@@ -1,14 +1,16 @@
 {
 	"name": "browser-tools",
-	"version": "1.0.0",
+	"version": "1.0.0-beta.1",
 	"type": "module",
 	"description": "Minimal CDP tools for collaborative site exploration",
-	"author": "Mario Zechner",
-	"license": "MIT",
+	"author": "onecat",
+	"engines": {
+		"node": ">=20"
+	},
 	"scripts": {
-		"package:skill": "./package-skill.sh",
+		"package:skill": "powershell -NoProfile -ExecutionPolicy Bypass -File ./package-skill.ps1",
 		"test": "node --test test/*.test.js",
-		"validate": "node --check browser-start.js && node --check browser-research.js && node --check browser-tabs.js && node --check browser-page.js && node --check browser-action.js && node --check browser-eval.js && node --check browser-nav.js && node --check browser-cookies.js && node --check browser-content.js && node --check browser-screenshot.js && node --check browser-pick.js && node --check lib/session.js && node --check lib/sanitize.js && node --check lib/result.js && node --check lib/extract.js && node --check lib/config.js && node --check lib/barrier-detection.js && node --check lib/snapshot.js"
+		"validate": "node --check browser-start.js && node --check browser-research.js && node --check browser-tabs.js && node --check browser-page.js && node --check browser-action.js && node --check browser-eval.js && node --check browser-nav.js && node --check browser-cookies.js && node --check browser-screenshot.js && node --check browser-pick.js && node --check lib/session.js && node --check lib/sanitize.js && node --check lib/result.js && node --check lib/extract.js && node --check lib/config.js && node --check lib/platform.js && node --check lib/barrier-detection.js && node --check lib/snapshot.js"
 	},
 	"dependencies": {
 		"@mozilla/readability": "^0.6.0",

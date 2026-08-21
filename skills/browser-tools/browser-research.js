@@ -13,6 +13,7 @@ import {
 	getTargetId,
 	captureOuterHtml,
 	waitForStableDom,
+	readResearchState,
 	writeResearchState,
 	SessionError,
 	listTargets,
@@ -42,8 +43,9 @@ if (!command || flags.help || command === "help") {
 	console.log("  browser-research.js status [--json] [--target <id>]");
 	console.log("  browser-research.js <url> [--json]");
 	console.log("\nPrimary tool for CDP-backed research when fetch is not enough.");
-	console.log("STATUS PAUSED (exit 2): complete login/captcha in Chrome, then resume.");
-	console.log("STATUS BLOCKED (exit 3): paywall — do not bypass.");
+	console.log("STATUS PAUSED (exit 2): current target awaits user direction; other targets remain available.");
+	console.log("STATUS ANALYSIS_REQUIRED (exit 4): inspect the live DOM and handle safe controls before asking the user.");
+	console.log("STATUS BLOCKED (exit 3): policy or access restriction — do not bypass.");
 	process.exit(0);
 }
 
@@ -62,6 +64,87 @@ if (command === "open" && !url) {
 }
 
 function emitBarrier(result, pageUrl, targetInfo) {
+	const blocked = result.status === "blocked";
+	const paused = result.status === "paused";
+	const analysisRequired = result.status === "analysis_required";
+	const blockedDetails = {
+		paywall: {
+			code: "page_blocked_paywall",
+			message: "Paywall detected. Do not bypass.",
+			humanMessage: "The page is behind a paywall. Do not attempt to bypass it.",
+		},
+		geo_restriction: {
+			code: "page_blocked_geo_restriction",
+			message: "The site blocks access from the current country or region.",
+			humanMessage: "The site is unavailable from the current country or region. Do not attempt to bypass the restriction.",
+		},
+		access_denied: {
+			code: "page_blocked_access_denied",
+			message: "The site denied access to the page.",
+			humanMessage: "The site denied access. Do not retry the same browser path repeatedly.",
+		},
+		legal_restriction: {
+			code: "page_blocked_legal_restriction",
+			message: "The page is unavailable for legal reasons.",
+			humanMessage: "The page is unavailable for legal reasons. Do not attempt to bypass the restriction.",
+		},
+	};
+	const blockedDetail = blockedDetails[result.reason];
+	const errorCodes = {
+		"authentication_required": "page_paused_authentication_required",
+		"human-verification": "page_paused_human_verification",
+		"login-required": "page_paused_login_required",
+		"rate_limited": "page_retry_rate_limited",
+		"request_timeout": "page_retry_request_timeout",
+		"service_unavailable": "page_retry_service_unavailable",
+		"not_found": "page_unavailable_not_found",
+		"gone": "page_unavailable_gone",
+		"http_error": "page_unavailable_http_error",
+		"no_content": "page_unavailable_no_content",
+		"dns_error": "page_unavailable_dns_error",
+		"tls_error": "page_unavailable_tls_error",
+		"navigation_aborted": "page_unavailable_navigation_aborted",
+		"navigation_timeout": "page_retry_navigation_timeout",
+		"network_error": "page_retry_network_error",
+		"navigation_error": "page_retry_navigation_error",
+		"content_restricted": "page_analysis_required",
+		"readable_content_missing": "page_unavailable_readable_content_missing",
+	};
+	const resumeCommand = targetInfo?.id
+		? `node .\\browser-research.js resume --target ${targetInfo.id} --json`
+		: "node .\\browser-research.js resume --json";
+	const humanAction = paused ? {
+		required: true,
+		scope: "target",
+		blocksOtherTargets: false,
+		action: result.humanAction || "当前页面需要人工操作，已停止对此页面的自动操作并等待用户指令。",
+		pageTitle: targetInfo?.title || result.title || "",
+		url: pageUrl,
+		targetId: targetInfo?.id || null,
+		resumeCommand,
+		instructions: [
+			"只停止当前 target 的自动操作；不得因此阻塞其他 target 或整个任务。",
+			result.humanAction || "当前页面需要人工操作才能继续读取。",
+			"等待用户决定下一步；用户可以接管当前页，也可以要求先继续其他工作。",
+			"除非用户明确要求，否则不要关闭、放弃当前页，也不要把一次指令扩展到其他页面。",
+		],
+	} : null;
+	const inspectCommand = targetInfo?.id
+		? `node .\\browser-page.js interactive --target ${targetInfo.id} --json`
+		: "node .\\browser-page.js interactive --json";
+	const interactionAction = analysisRequired ? {
+		required: true,
+		scope: "target",
+		summary: result.analysis?.summary || "目标内容尚不可读，需要分析当前页面的实时 DOM。",
+		targetId: targetInfo?.id || null,
+		inspectCommand,
+		instructions: [
+			"读取当前 target 的交互树，判断限制内容读取的实际原因。",
+			"如果存在明确、安全的关闭、拒绝、稍后、展开或继续阅读控件，可以操作一次后重新检查。",
+			"如果操作需要凭据、验证码、身份确认或用户作出实质决定，停止当前 target 并说明需要用户完成的具体动作。",
+			"不要猜测坐标，不要绕过付费墙或访问控制。",
+		],
+	} : null;
 	const payload = {
 		ok: false,
 		command: "research",
@@ -71,26 +154,48 @@ function emitBarrier(result, pageUrl, targetInfo) {
 		target: targetInfo,
 		title: result.title,
 		textLength: result.textLength,
+		content: result.contentEvidence,
+		httpStatus: result.httpStatus,
+		retryAfter: result.retryAfter,
+		navigationError: result.navigationError,
 		error: {
-			code: result.reason === "paywall" ? "page_blocked_paywall" : "page_paused",
-			message:
-				result.reason === "paywall"
-					? "Paywall detected. Do not bypass."
-					: `Page requires human action: ${result.reason}. Complete it in Chrome, then run browser-research.js resume`,
-			retryable: result.reason !== "paywall",
+			code: blockedDetail?.code || errorCodes[result.reason]
+				|| (paused ? "page_paused_human_action_required" : analysisRequired ? "page_analysis_required" : "page_unavailable"),
+			message: blockedDetail?.message || (paused
+				? `Current target requires human action: ${result.reason}. Await user direction; resume this target only after the user completes the required action.`
+				: analysisRequired
+					? "Target content is not yet readable. Inspect the live DOM and handle only clearly safe controls."
+				: `Page is not currently readable: ${result.reason}.`),
+			retryable: paused || analysisRequired || result.status === "retry_later",
 		},
+		...(humanAction ? { humanAction } : {}),
+		...(interactionAction ? { interactionAction } : {}),
 	};
-	const exitCode = exitForBarrier(result.reason);
+	const exitCode = exitForBarrier(result.reason, result.status);
 	if (flags.json) {
 		emitJson(payload, exitCode);
-	} else if (result.reason === "paywall") {
-		console.log(`STATUS: BLOCKED\nREASON: paywall\nURL: ${pageUrl}`);
-		console.log("The page is behind a paywall. Do not attempt to bypass it.");
+	} else if (blocked) {
+		console.log(`STATUS: BLOCKED\nREASON: ${result.reason}\nURL: ${pageUrl}`);
+		console.log(blockedDetail?.humanMessage || "The page is blocked. Do not attempt to bypass it.");
+		process.exitCode = exitCode;
+	} else if (paused) {
+		console.log(`STATUS: PAUSED\nREASON: ${result.reason}\nURL: ${pageUrl}`);
+		console.log(`ACTION: ${humanAction.action}`);
+		console.log("SCOPE: current target only; other targets remain available");
+		console.log("等待用户决定如何处理当前页面和后续任务。用户完成所需操作后，可恢复当前 target。");
+		console.log(`RESUME: ${resumeCommand}`);
+		if (targetInfo?.id) console.log(`TARGET: ${targetInfo.id}`);
+		process.exitCode = exitCode;
+	} else if (analysisRequired) {
+		console.log(`STATUS: ANALYSIS_REQUIRED\nREASON: ${result.reason}\nURL: ${pageUrl}`);
+		console.log(`ANALYSIS: ${interactionAction.summary}`);
+		console.log(`INSPECT: ${inspectCommand}`);
+		if (targetInfo?.id) console.log(`TARGET: ${targetInfo.id}`);
 		process.exitCode = exitCode;
 	} else {
-		console.log(`STATUS: PAUSED\nREASON: ${result.reason}\nURL: ${pageUrl}`);
-		console.log("Complete the required action in Chrome, then run: browser-research.js resume");
-		if (targetInfo?.id) console.log(`TARGET: ${targetInfo.id}`);
+		console.log(`STATUS: ${result.status.toUpperCase()}\nREASON: ${result.reason}\nURL: ${pageUrl}`);
+		if (result.httpStatus) console.log(`HTTP_STATUS: ${result.httpStatus}`);
+		if (result.retryAfter) console.log(`RETRY_AFTER: ${result.retryAfter}`);
 		process.exitCode = exitCode;
 	}
 }
@@ -99,6 +204,8 @@ try {
 	await withBrowser(async (browser) => {
 		let page;
 		let targetInfo;
+		let navigationResponse = null;
+		let navigationError = null;
 
 		if (command === "open") {
 			if (flags.target) {
@@ -110,9 +217,19 @@ try {
 				const blank = targets.find((t) => t.url === "about:blank");
 				page = blank?._page || (await browser.newPage());
 			}
-			await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 }).catch((error) => {
-				if (error.name !== "TimeoutError") throw error;
-			});
+			let observedMainResponse = null;
+			const observeResponse = (response) => {
+				if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) observedMainResponse = response;
+			};
+			page.on("response", observeResponse);
+			try {
+				navigationResponse = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+			} catch (error) {
+				navigationError = `${error.name}: ${error.message}`;
+				navigationResponse = observedMainResponse;
+			} finally {
+				page.off("response", observeResponse);
+			}
 		} else {
 			const resolved = await resolvePage(browser, {
 				target: flags.target,
@@ -127,7 +244,10 @@ try {
 
 		await page.bringToFront().catch(() => {});
 		await waitForStableDom(page);
-		const pageUrl = page.url();
+		const browserPageUrl = page.url();
+		const pageUrl = command === "open" && (browserPageUrl === "about:blank" || browserPageUrl.startsWith("chrome-error://"))
+			? (navigationResponse?.url() || url)
+			: browserPageUrl;
 		const currentTargetId = await getTargetId(page);
 		targetInfo = {
 			id: currentTargetId,
@@ -135,14 +255,27 @@ try {
 			title: await page.title().catch(() => ""),
 			type: "page",
 		};
+		const previousState = readResearchState();
+		const responseInfo = navigationResponse ? {
+			httpStatus: navigationResponse.status(),
+			retryAfter: navigationResponse.headers()["retry-after"] || null,
+			navigationError,
+		} : previousState?.url === pageUrl ? {
+			httpStatus: previousState.httpStatus || null,
+			retryAfter: previousState.retryAfter || null,
+			navigationError: navigationError || previousState.navigationError || null,
+		} : { navigationError };
 		writeResearchState({
 			targetId: currentTargetId,
 			url: pageUrl,
+			httpStatus: responseInfo.httpStatus || null,
+			retryAfter: responseInfo.retryAfter || null,
+			navigationError: responseInfo.navigationError || null,
 			updatedAt: new Date().toISOString(),
 		});
 
 		const html = await captureOuterHtml(page);
-		const barrier = detectBarrier(html, pageUrl);
+		const barrier = detectBarrier(html, pageUrl, responseInfo);
 
 		if (command === "status") {
 			if (flags.json) {
@@ -155,6 +288,12 @@ try {
 						url: pageUrl,
 						title: barrier.title,
 						textLength: barrier.textLength,
+						content: barrier.contentEvidence,
+						analysis: barrier.analysis || null,
+						humanAction: barrier.humanAction || null,
+						httpStatus: barrier.httpStatus,
+						retryAfter: barrier.retryAfter,
+						navigationError: barrier.navigationError,
 						target: targetInfo,
 					},
 					EXIT.ok,
