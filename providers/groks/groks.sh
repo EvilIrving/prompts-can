@@ -19,7 +19,7 @@
 #
 #  每个自定义模型通过 env_key 读取所属分组的环境变量。
 #  GPT 与 Grok 模型使用 Responses API，DeepSeek 使用 Chat Completions API。
-#  官方模式会移除这些覆盖，恢复官方 grok-4.5 与已有订阅登录。
+#  官方模式会移除这些覆盖，恢复官方 grok-4.6 与已有订阅登录。
 #
 # ── 依赖 ──────────────────────────────────────────────────────────────────
 #  - macOS 或 Linux，bash 3.2+，curl
@@ -138,7 +138,8 @@ OPENAI_KEY_NAME="SHU_API_KEY"
 DEEPSEEK_KEY_NAME="SHU_DEEPSEEK_API_KEY"
 GROK_KEY_NAME="SHU_GROK_API_KEY"
 COMPANY_MODEL_KEY="gpt-5.6-sol"
-OFFICIAL_MODEL="grok-4.5"
+COMPANY_DEFAULT_MODEL="grok-4.6"
+OFFICIAL_MODEL="grok-4.6"
 DEFAULT_REASONING_EFFORT="high"
 COMPANY_BASE_URL="https://api.shu.cool/v1"
 TOOL_VERSION="1.4.0"
@@ -515,7 +516,7 @@ set_managed_config() {
     remove_company_model_sections
     if [[ "$mode" == "company" ]]; then
         add_managed_company_model_block
-        upsert_default_model "$COMPANY_MODEL_KEY"
+        upsert_default_model "$COMPANY_DEFAULT_MODEL"
     else
         upsert_default_model "$OFFICIAL_MODEL"
     fi
@@ -531,7 +532,7 @@ set_managed_config() {
     assert_config_structure "$result"
     local verified; verified=$(get_current_default "$result")
     if [[ "$mode" == "company" ]]; then
-        [[ "$verified" == "$COMPANY_MODEL_KEY" ]] || die "Default model verification failed before writing config.toml (got: $verified)."
+        [[ "$verified" == "$COMPANY_DEFAULT_MODEL" ]] || die "Default model verification failed before writing config.toml (got: $verified)."
     else
         [[ "$verified" == "$OFFICIAL_MODEL" ]] || die "Default model verification failed before writing config.toml (got: $verified)."
     fi
@@ -592,11 +593,9 @@ set_provider_impl() {
 
 # ── Provider mode ──────────────────────────────────────────────────
 get_provider_mode() {
-    local text default
+    local text
     text=$(get_config_text)
-    default=$(get_current_default "$text")
-    if [[ "$default" == "$COMPANY_MODEL_KEY" ]] &&
-       grep -Fqx "$MODEL_BLOCK_START" <<<"$text"; then
+    if grep -Fqx "$MODEL_BLOCK_START" <<<"$text"; then
         echo "company"
     else
         echo "official"
@@ -998,18 +997,18 @@ show_help() {
 
 company 写入的核心配置:
   [models]
-  default = "${COMPANY_MODEL_KEY}"
+  default = "${COMPANY_DEFAULT_MODEL}"
 
-  [model."${COMPANY_MODEL_KEY}"]
-  model = "${COMPANY_MODEL_KEY}"
+  [model."${COMPANY_DEFAULT_MODEL}"]
+  model = "${COMPANY_DEFAULT_MODEL}"
   base_url = "${COMPANY_BASE_URL}"
-  env_key = "${OPENAI_KEY_NAME}"
+  env_key = "${GROK_KEY_NAME}"
   api_backend = "responses"
 
 改完没生效:
   1) 彻底退出 Grok 后重开
   2) ./groks.sh status / test
-  3) company 应为 default = "${COMPANY_MODEL_KEY}"
+  3) company 应为 default = "${COMPANY_DEFAULT_MODEL}"
   4) official 应为 default = "${OFFICIAL_MODEL}" 且无托管模型目录
 
 故障速查:
@@ -1055,7 +1054,7 @@ main() {
                     get_persistent_key "$OPENAI_KEY_NAME" >/dev/null ||
                         die "$OPENAI_KEY_NAME is not set. Run: groks env openai"
                     set_provider "company"
-                    ok "Grok is configured with the company model catalog ($COMPANY_MODEL_KEY default)."
+                    ok "Grok is configured with the company model catalog ($COMPANY_DEFAULT_MODEL default)."
                     ;;
                 official)
                     set_provider "official"
