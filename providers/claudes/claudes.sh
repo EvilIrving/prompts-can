@@ -87,7 +87,7 @@ PROVIDERS = {
         base_url="https://api.deepseek.com/anthropic",
         key_env="DEEPSEEK_API_KEY",
         models={
-            "haiku": "deepseek-v4-flash",
+            "haiku": "deepseek-v4-flash-vision-exp",
             "sonnet": "deepseek-v4-pro",
             "opus": "deepseek-v4-pro",
             "default": "deepseek-v4-pro",
@@ -132,7 +132,7 @@ PROVIDERS = {
         base_url="https://api.shu.cool",
         key_env="SHU_DEEPSEEK_API_KEY",
         models={
-            "haiku": "deepseek-v4-flash",
+            "haiku": "deepseek-v4-flash-vision-exp",
             "sonnet": "deepseek-v4-pro",
             "opus": "deepseek-v4-pro",
             "default": "deepseek-v4-pro",

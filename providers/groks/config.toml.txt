@@ -233,9 +233,9 @@ value = "max"
 label = "Max Effort"
 default = false
 
-[model."deepseek-v4-flash"]
-model = "deepseek-v4-flash"
-name = "DeepSeek V4 Flash"
+[model."deepseek-v4-flash-vision-exp"]
+model = "deepseek-v4-flash-vision-exp"
+name = "DeepSeek V4 Flash Vision Exp"
 base_url = "https://api.shu.cool/v1"
 env_key = "SHU_DEEPSEEK_API_KEY"
 api_backend = "responses"
@@ -244,27 +244,27 @@ max_completion_tokens = 384000
 supports_reasoning_effort = true
 reasoning_effort = "high"
 
-[[model."deepseek-v4-flash".reasoning_efforts]]
+[[model."deepseek-v4-flash-vision-exp".reasoning_efforts]]
 value = "low"
 label = "Low Effort"
 default = false
 
-[[model."deepseek-v4-flash".reasoning_efforts]]
+[[model."deepseek-v4-flash-vision-exp".reasoning_efforts]]
 value = "medium"
 label = "Medium Effort"
 default = false
 
-[[model."deepseek-v4-flash".reasoning_efforts]]
+[[model."deepseek-v4-flash-vision-exp".reasoning_efforts]]
 value = "high"
 label = "High Effort"
 default = true
 
-[[model."deepseek-v4-flash".reasoning_efforts]]
+[[model."deepseek-v4-flash-vision-exp".reasoning_efforts]]
 value = "xhigh"
 label = "Extra High Effort"
 default = false
 
-[[model."deepseek-v4-flash".reasoning_efforts]]
+[[model."deepseek-v4-flash-vision-exp".reasoning_efforts]]
 value = "max"
 label = "Max Effort"
 default = false

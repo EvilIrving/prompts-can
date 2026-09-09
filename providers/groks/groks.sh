@@ -150,7 +150,7 @@ readonly COMPANY_MODEL_IDS=(
     "gpt-5.5"
     "gpt-5.4"
     "deepseek-v4-pro"
-    "deepseek-v4-flash"
+    "deepseek-v4-flash-vision-exp"
     "grok-4.6"
     "grok-4.5"
     "grok-4.5-latest"
@@ -484,9 +484,9 @@ add_managed_company_model_block() {
     __cfg_lines+=("")
     add_reasoning_effort_table "deepseek-v4-pro" "low medium high xhigh max"
 
-    add_model_base "deepseek-v4-flash" "DeepSeek V4 Flash" "$DEEPSEEK_KEY_NAME" "responses" 1000000 384000
+    add_model_base "deepseek-v4-flash-vision-exp" "DeepSeek V4 Flash Vision Exp" "$DEEPSEEK_KEY_NAME" "responses" 1000000 384000
     __cfg_lines+=("")
-    add_reasoning_effort_table "deepseek-v4-flash" "low medium high xhigh max"
+    add_reasoning_effort_table "deepseek-v4-flash-vision-exp" "low medium high xhigh max"
 
     add_model_base "grok-4.6" "Grok 4.6" "$GROK_KEY_NAME" "responses" 500000 128000
     __cfg_lines+=("")
@@ -1117,7 +1117,7 @@ main
 #     annotations=[]。
 #  2. grok-4.5：
 #     /v1/responses 返回 object=response、created_at，非流式 Responses 格式完整。
-#  3. deepseek-v4-flash、deepseek-v4-pro：
+#  3. deepseek-v4-flash-vision-exp、deepseek-v4-pro：
 #     /v1/chat/completions 返回 object=chat.completion、created，不是 Responses 格式。
 #     所以本脚本将 deepseek-v4-pro 固定为 api_backend="chat_completions"。
 #  4. grok-4.3、grok-build、grok-composer-2.5-fast：

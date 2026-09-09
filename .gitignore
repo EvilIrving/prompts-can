@@ -26,3 +26,4 @@ __pycache__/
 # Local system-prompts archives (do not commit)
 system-prompts/catalogs/
 system-prompts/pi/system_prompts_leaks-main/
+skills/browser-tools/node_modules
