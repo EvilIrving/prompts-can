@@ -6,11 +6,12 @@
 # 【本文件即完整说明书】可单独拷走使用；运行时再执行 ./skillmesh --help 看参数细节。
 #
 # 意图:
-#   管理多个 AI Agent 的 Skills：以 .agents/skills 为统一源库，软链同步到
-#   Claude / Codex / Cursor / Pi / Grok（全局或项目级）。
+#   管理 Skills：以 .agents/skills 为统一源库，软链同步到 Claude（全局或项目级）。
 #
-# skillmesh 用来管理多个 AI Agent 的 Skills。它把 .agents/skills 当作统一源库，
-# 再将其中的 Skill 以软链形式同步到 Claude、Codex、Cursor、Pi 和 Grok。
+# skillmesh 用来管理 Skill 的分发。它把 .agents/skills 当作统一源库，再将其中的
+# Skill 以软链形式同步到 Claude。别的 Agent 不需要这一步：Codex、Cursor、Pi、Grok
+# 默认就会读取 ~/.agents/skills，所以只保留 Claude 这个目标目录（项目级的细节
+# 见下面的目录约定）。
 # 除了全局目录，也可以在单个项目中维护一套项目专用的 Skills。
 #
 # 本脚本不负责从市场、Git 仓库或压缩包中寻找和下载 Skill；这些内容拿到本地后，
@@ -27,12 +28,10 @@
 #   源库
 #     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.agents/skills/<skill>/SKILL.md
 #
-#   Agent 目标目录
+#   Agent 目标目录（只有 Claude 需要软链）
 #     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.claude/skills/<skill>
-#     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.codex/skills/<skill>
-#     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.cursor/skills/<skill>
-#     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.pi/skills/<skill>
-#     ${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}/.grok/skills/<skill>
+#
+#   Codex、Cursor、Pi、Grok 无需同步：它们直接读取 ~/.agents/skills。
 #
 # SKILLMESH_HOME 可用来替代 $HOME，例如管理另一套用户目录或编写测试。
 # 旧的 RSYSC_HOME 仍然兼容；两者同时存在时 SKILLMESH_HOME 优先。
@@ -43,10 +42,10 @@
 #
 #   <project>/.agents/skills/<skill>/SKILL.md
 #   <project>/.claude/skills/<skill>
-#   <project>/.codex/skills/<skill>
-#   <project>/.cursor/skills/<skill>
-#   <project>/.pi/skills/<skill>
-#   <project>/.grok/skills/<skill>
+#
+# 项目内的 .agents/skills 会被 Codex、Cursor、Pi 直接读取；Grok 项目级只扫描
+# .grok/skills，若要让项目 Skill 作用于 Grok，需在 ~/.grok/config.toml 的
+# [skills] paths 中追加该目录。
 #
 # 项目命令加上 --include-global 后，项目会额外使用全局源库。项目内存在同名 Skill
 # 时，项目版本优先，因此可以用它覆盖某个全局 Skill。
@@ -107,7 +106,7 @@
 #   · 断链 / 失效软链
 #       skillmesh clean   或  skillmesh doctor
 #   · 只想改某一 Agent
-#       --target claude  或  --target claude,pi
+#       --target claude
 #   · 运行时完整帮助
 #       ./skillmesh --help
 #   · 依赖：bash、标准 Unix 工具（ln/mkdir/find）；无需 sudo
@@ -122,11 +121,11 @@
 # 同步所有全局 Skill：
 #   ./skillmesh sync
 #
-# 只同步 Claude 与 Pi：
-#   ./skillmesh sync --target claude,pi
+# 只同步 Claude（目前唯一的目标 Agent）：
+#   ./skillmesh sync --target claude
 #
 # 只启用一个 Skill：
-#   ./skillmesh enable browser-extension-release --target claude --target pi
+#   ./skillmesh enable browser-extension-release --target claude
 #
 # 管理项目中的本地 Skill：
 #   ./skillmesh status --scope project --project ~/code/my-app
@@ -135,13 +134,13 @@
 # 让项目同时使用全局库；项目中同名目录会覆盖全局版本：
 #   ./skillmesh sync --scope project --project ~/code/my-app --include-global
 #
-# 将一个本地目录加入全局源库，再分发给 Claude 和 Pi：
-#   ./skillmesh import ~/Downloads/my-skill --sync --target claude,pi
+# 将一个本地目录加入全局源库，再分发给 Claude：
+#   ./skillmesh import ~/Downloads/my-skill --sync --target claude
 #
 # 复制而不是软链导入，并指定它在源库中的名称：
 #   ./skillmesh import ~/Downloads/my-skill --copy --name my-skill-copy
 #
-# 收纳 Claude 已经有的 Skill；收纳后可再运行 sync 分发给其他 Agent：
+# 收纳 Claude 已经有的 Skill；收纳后可再运行 sync 同步回 Claude 目录：
 #   ./skillmesh adopt --from claude
 #
 # 清理源已经删除后的残留软链：
@@ -158,8 +157,7 @@
 #   指定项目根目录；通常与 --scope project 一起使用。
 #
 # --target AGENT[,AGENT...]
-#   仅操作指定 Agent。支持 claude、codex、cursor、pi、grok，可重复传入，也可用
-#   逗号一次传入多个，例如 --target claude,pi。
+#   仅操作指定 Agent。现在只接受 claude，保留该选项是为了兼容既有命令写法。
 #
 # --include-global
 #   项目模式下把全局源库加入可用列表，项目内同名 Skill 仍然优先。
@@ -210,7 +208,7 @@ set -o pipefail
 VERSION="2.0.0"
 SCRIPT_NAME="$(basename "$0")"
 GLOBAL_ROOT="${SKILLMESH_HOME:-${RSYSC_HOME:-$HOME}}"
-DEFAULT_AGENTS=(claude codex cursor pi grok)
+DEFAULT_AGENTS=(claude)
 
 COMMAND="sync"
 SCOPE="global"
@@ -273,12 +271,12 @@ usage() {
   --include-global   项目作用域额外继承全局 skill；同名项目 skill 优先
 
 选项：
-  --target NAME      仅处理一个 Agent：claude、codex、cursor、pi、grok；可重复或使用逗号分隔
+  --target NAME      仅处理一个 Agent：claude（其余 Agent 直接读取 .agents/skills）
   --dry-run, -n      只显示将要发生的变更，不修改文件
   --no-prune         sync 时不清理当前作用域的失效软链
   --orphaned         clean 时额外清理所有指向已失效 .agents/skills 的断链
   --name NAME        import 时指定加入源库后的 skill 名称
-  --from AGENT       adopt 时指定来源 Agent（claude、codex、cursor、pi、grok）
+  --from AGENT       adopt 时指定来源 Agent（claude）
   --link             import/adopt 时在源库创建软链（默认）
   --copy             import/adopt 时复制目录到源库，而非创建软链
   --sync             import/adopt 后把本次加入的 skill 同步到选定 Agent
@@ -292,9 +290,9 @@ usage() {
   $SCRIPT_NAME sync --scope project --project ~/code/my-app
   $SCRIPT_NAME sync --scope project --include-global --dry-run
   $SCRIPT_NAME clean --scope global --orphaned
-  $SCRIPT_NAME import ~/Downloads/my-skill --sync --target claude,pi
+  $SCRIPT_NAME import ~/Downloads/my-skill --sync --target claude
   $SCRIPT_NAME adopt --scope project --project ~/code/my-app --from claude
-  $SCRIPT_NAME enable browser-extension-release --target claude --target pi
+  $SCRIPT_NAME enable browser-extension-release --target claude
   $SCRIPT_NAME disable browser-extension-release --scope project --project ~/code/my-app
 
 安全规则：
@@ -400,10 +398,6 @@ valid_skill_name() {
 agent_dir_name() {
   case "$1" in
     claude) printf '.claude\n' ;;
-    codex) printf '.codex\n' ;;
-    cursor) printf '.cursor\n' ;;
-    pi) printf '.pi\n' ;;
-    grok) printf '.grok\n' ;;
     *) return 1 ;;
   esac
 }
@@ -424,12 +418,12 @@ add_target_value() {
         TARGET_FILTER=(all)
         return 0
         ;;
-      claude|codex|cursor|pi|grok)
+      claude)
         if ! contains_value "$item" "${TARGET_FILTER[@]}"; then
           TARGET_FILTER+=("$item")
         fi
         ;;
-      *) die "未知 Agent：${item}（可用：claude、codex、cursor、pi、grok）" ;;
+      *) die "未知 Agent：${item}（可用：claude；其余 Agent 直接读取 .agents/skills）" ;;
     esac
   done
 }
