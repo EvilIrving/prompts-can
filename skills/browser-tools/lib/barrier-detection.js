@@ -58,10 +58,18 @@ function analyzeContent(document) {
 		].join(","))
 		.forEach((node) => node.remove());
 	const unobstructedTextLength = normalizedText(clone.body).length;
+	const hasSemanticRoot = Boolean(document.querySelector("article, main, [role='main']"));
+	// Short but real article/main bodies count as readable; empty shells do not.
+	// Unobstructed body text alone is enough for simple pages (e.g. example.com).
+	const readable =
+		semanticTextLength >= 300 ||
+		unobstructedTextLength >= 400 ||
+		(hasSemanticRoot && semanticTextLength >= 20);
 	return {
 		semanticTextLength,
 		unobstructedTextLength,
-		readable: semanticTextLength >= 300 || unobstructedTextLength >= 1200,
+		hasSemanticRoot,
+		readable,
 	};
 }
 
@@ -198,13 +206,23 @@ export function detectBarrier(html, pageUrl, response = {}) {
 	}
 
 	if (!contentEvidence.readable && (loginPath || loginWallText || hasPassword || hasOneTimeCode)) {
-		return result("paused", "authentication_required", {
-			humanAction: "目标内容当前不可读，页面要求登录、身份确认或验证码输入。如需继续当前页，需要用户在浏览器中完成页面要求的操作。",
+		if (hasOneTimeCode) {
+			return result("paused", "authentication_required", {
+				humanAction: "目标内容当前不可读，页面要求短信/一次性验证码。如需继续当前页，需要用户在浏览器中完成验证。",
+			});
+		}
+		return result("paused", "login-required", {
+			humanAction: "目标内容当前不可读，页面要求登录。如需继续当前页，需要用户在浏览器中完成登录。",
 		});
 	}
 
 	const pageControlCount = document.querySelectorAll("button, a[href], input, select, textarea, [role='button']").length;
-	if (!contentEvidence.readable && (restrictionEvidence.containerCount > 0 || pageControlCount > 0) && text.length < 4000) {
+	// Ordinary links on an already-substantial page must not force analysis_required.
+	// Thin pages with controls/overlays still need a DOM pass.
+	const needsControlAnalysis =
+		restrictionEvidence.containerCount > 0 ||
+		(pageControlCount > 0 && contentEvidence.unobstructedTextLength < 300);
+	if (!contentEvidence.readable && needsControlAnalysis && text.length < 4000) {
 		return result("analysis_required", "content_restricted", {
 			analysis: {
 				summary: "目标内容尚不可读，页面包含限制层或交互控件。应分析实时 DOM，能安全处理则继续操作，需要用户时再请求协助。",

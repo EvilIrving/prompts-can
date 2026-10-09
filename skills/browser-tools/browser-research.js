@@ -25,7 +25,8 @@ import {
 	EXIT,
 	exitForBarrier,
 } from "./lib/result.js";
-import { extractArticle } from "./lib/extract.js";
+import { extractArticle, extractText, extractOutline } from "./lib/extract.js";
+import { writeArtifact, pruneArtifacts } from "./lib/artifact-store.js";
 
 const flags = parseCommonFlags(process.argv.slice(2));
 let command = flags.rest[0];
@@ -38,11 +39,12 @@ if (command?.startsWith("http://") || command?.startsWith("https://")) {
 
 if (!command || flags.help || command === "help") {
 	console.log("Usage:");
-	console.log("  browser-research.js open <url> [--json] [--target <id>]");
-	console.log("  browser-research.js resume [--json] [--target <id>]");
+	console.log("  browser-research.js open <url> [--json] [--target <id>] [--extract article|text|outline]");
+	console.log("  browser-research.js resume [--json] [--target <id>] [--extract article|text|outline]");
 	console.log("  browser-research.js status [--json] [--target <id>]");
 	console.log("  browser-research.js <url> [--json]");
 	console.log("\nPrimary tool for CDP-backed research when fetch is not enough.");
+	console.log("Ready results return readable markdown/text only — never raw DOM/HTML.");
 	console.log("STATUS PAUSED (exit 2): current target awaits user direction; other targets remain available.");
 	console.log("STATUS ANALYSIS_REQUIRED (exit 4): inspect the live DOM and handle safe controls before asking the user.");
 	console.log("STATUS BLOCKED (exit 3): policy or access restriction — do not bypass.");
@@ -312,7 +314,28 @@ try {
 			return;
 		}
 
-		const article = extractArticle(html, pageUrl, { maxChars: config.maxOutputChars });
+		const argvAll = process.argv.slice(2);
+		const take = (name, fallback = null) => {
+			const i = argvAll.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+			if (i < 0) return fallback;
+			const a = argvAll[i];
+			return a.includes("=") ? a.slice(a.indexOf("=") + 1) : argvAll[i + 1] ?? fallback;
+		};
+		const extractMode = take("extract", "article");
+		const sectionFilter = take("section") || take("query");
+		const saveArtifact = argvAll.includes("--save") || argvAll.includes("--artifact");
+		const extractors = { article: extractArticle, text: extractText, outline: extractOutline };
+		const extractFn = extractors[extractMode] || extractArticle;
+		const article = extractFn(html, pageUrl, {
+			maxChars: config.maxOutputChars,
+			wrap: true,
+			filter: sectionFilter,
+		});
+		let artifact = null;
+		if (saveArtifact) {
+			artifact = writeArtifact("research", article.wrapped || article.content, { ext: "md" });
+			pruneArtifacts(40);
+		}
 
 		if (flags.json) {
 			emitJson(
@@ -322,9 +345,17 @@ try {
 					status: "ready",
 					url: pageUrl,
 					title: article.title,
-					content: article.content,
+					content: saveArtifact ? undefined : article.content,
+					wrapped: saveArtifact ? undefined : article.wrapped,
+					preview: saveArtifact ? article.content.slice(0, 1200) : undefined,
+					artifact,
 					source: article.source,
+					extract: extractMode,
+					filter: article.filter || null,
 					truncated: article.truncated,
+					charCount: article.charCount,
+					untrusted: true,
+					blockedRawHtml: article.blockedRawHtml || false,
 					target: targetInfo,
 				},
 				EXIT.ok,
@@ -334,8 +365,13 @@ try {
 			if (article.title) console.log(`Title: ${article.title}`);
 			if (targetInfo.id) console.log(`TARGET: ${targetInfo.id}`);
 			if (article.truncated) console.log(`(truncated to ${config.maxOutputChars} chars)`);
+			if (artifact) console.log(`ARTIFACT: ${artifact.path}`);
 			console.log("");
-			console.log(article.content);
+			console.log(
+				saveArtifact
+					? article.content.slice(0, 1200) + (article.content.length > 1200 ? "\n…" : "")
+					: article.wrapped || article.content,
+			);
 		}
 	});
 } catch (error) {

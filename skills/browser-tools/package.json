@@ -1,8 +1,8 @@
 {
 	"name": "browser-tools",
-	"version": "1.0.0-beta.1",
+	"version": "1.3.3",
 	"type": "module",
-	"description": "Minimal CDP tools for collaborative site exploration",
+	"description": "CDP tools for collaborative site research: readable extract, a11y refs, HITL pause",
 	"author": "onecat",
 	"engines": {
 		"node": ">=20"
@@ -10,7 +10,7 @@
 	"scripts": {
 		"package:skill": "powershell -NoProfile -ExecutionPolicy Bypass -File ./package-skill.ps1",
 		"test": "node --test test/*.test.js",
-		"validate": "node --check browser-start.js && node --check browser-research.js && node --check browser-tabs.js && node --check browser-page.js && node --check browser-action.js && node --check browser-eval.js && node --check browser-nav.js && node --check browser-cookies.js && node --check browser-screenshot.js && node --check browser-pick.js && node --check lib/session.js && node --check lib/sanitize.js && node --check lib/result.js && node --check lib/extract.js && node --check lib/config.js && node --check lib/platform.js && node --check lib/barrier-detection.js && node --check lib/snapshot.js"
+		"validate": "node --check browser.js && node --check browser-start.js && node --check browser-research.js && node --check browser-tabs.js && node --check browser-page.js && node --check browser-action.js && node --check browser-find.js && node --check browser-console.js && node --check browser-network.js && node --check browser-eval.js && node --check browser-nav.js && node --check browser-cookies.js && node --check browser-screenshot.js && node --check browser-pick.js && node --check lib/session.js && node --check lib/sanitize.js && node --check lib/result.js && node --check lib/extract.js && node --check lib/content-boundary.js && node --check lib/artifact-store.js && node --check lib/frames.js && node --check lib/find.js && node --check lib/config.js && node --check lib/platform.js && node --check lib/barrier-detection.js && node --check lib/snapshot.js"
 	},
 	"dependencies": {
 		"@mozilla/readability": "^0.6.0",

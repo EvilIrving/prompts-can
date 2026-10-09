@@ -38,23 +38,32 @@ try {
 		});
 
 		const timeoutMs = config.commandTimeoutMs;
-		const result = await Promise.race([
-			page.evaluate(async (c) => {
-				const AsyncFunction = (async () => {}).constructor;
-				// Support both expressions and statement blocks.
-				try {
-					return await new AsyncFunction(`return (${c})`)();
-				} catch (error) {
-					if (error instanceof SyntaxError) {
-						return await new AsyncFunction(c)();
+		let evalTimer;
+		let result;
+		try {
+			result = await Promise.race([
+				page.evaluate(async (c) => {
+					const AsyncFunction = (async () => {}).constructor;
+					// Support both expressions and statement blocks.
+					try {
+						return await new AsyncFunction(`return (${c})`)();
+					} catch (error) {
+						if (error instanceof SyntaxError) {
+							return await new AsyncFunction(c)();
+						}
+						throw error;
 					}
-					throw error;
-				}
-			}, code),
-			new Promise((_, reject) =>
-				setTimeout(() => reject(new Error(`execution_timeout after ${timeoutMs}ms`)), timeoutMs),
-			),
-		]);
+				}, code),
+				new Promise((_, reject) => {
+					evalTimer = setTimeout(
+						() => reject(new Error(`execution_timeout after ${timeoutMs}ms`)),
+						timeoutMs,
+					);
+				}),
+			]);
+		} finally {
+			clearTimeout(evalTimer);
+		}
 
 		const data = flags.unsafeRaw ? result : sanitize(result);
 		const payload = success("eval", { result: data, raw: Boolean(flags.unsafeRaw) }, { target });

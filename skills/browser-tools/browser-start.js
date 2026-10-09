@@ -8,23 +8,39 @@ import { detectEnvironment } from "./lib/platform.js";
 
 const args = process.argv.slice(2);
 const profileArg = args.find((arg) => arg === "--profile" || arg.startsWith("--profile="));
-const useProfile = Boolean(profileArg);
+const useCopiedProfile = Boolean(profileArg);
+const fresh = args.includes("--fresh");
 const reset = args.includes("--reset");
-const invalid = args.filter((arg) => arg !== "--profile" && arg !== "--reset" && !arg.startsWith("--profile="));
+const invalid = args.filter(
+	(arg) =>
+		arg !== "--profile" &&
+		arg !== "--fresh" &&
+		arg !== "--reset" &&
+		!arg.startsWith("--profile="),
+);
 
 if (invalid.length > 0 || args.includes("--help")) {
-	console.log("Usage: browser-start.js [--profile[=<name>]] [--reset]");
+	console.log("Usage: browser-start.js [--fresh] [--profile[=<name>]] [--reset]");
 	console.log("\nOptions:");
-	console.log("  --profile         Copy the last used Chrome profile");
+	console.log("  (default)         Launch the persistent headed Chrome profile (keeps logins)");
+	console.log("  --fresh           Launch a clean isolated profile with no saved logins");
+	console.log("  --profile         Copy the last used Chrome profile into an isolated dir");
 	console.log("  --profile=<name>  Copy a named profile, such as 'Profile 1'");
-	console.log("  --reset           Reset the isolated browser profile before launch");
+	console.log("  --reset           Reset the selected profile directory before launch");
 	process.exit(args.includes("--help") ? 0 : 1);
+}
+
+if (fresh && useCopiedProfile) {
+	console.error("Use either --fresh or --profile, not both.");
+	process.exit(1);
 }
 
 const PORT = Number(process.env.BROWSER_TOOLS_PORT || 9222);
 const environment = detectEnvironment();
 const CACHE_ROOT = environment.cacheRoot;
-const USER_DATA_DIR = path.join(CACHE_ROOT, useProfile ? "profile-copy" : "fresh-profile");
+
+const mode = useCopiedProfile ? "profile-copy" : fresh ? "fresh-profile" : "persistent-profile";
+const USER_DATA_DIR = path.join(CACHE_ROOT, mode);
 const CHROME_DATA_DIR = environment.chromeDataDir;
 const chromeCandidates = environment.chromeCandidates;
 const CHROME_BINARY = chromeCandidates.find((candidate) => fs.existsSync(candidate)) || chromeCandidates[0];
@@ -75,7 +91,7 @@ fs.mkdirSync(USER_DATA_DIR, { recursive: true });
 
 let profileName = "Default";
 
-if (useProfile) {
+if (useCopiedProfile) {
 	if (!CHROME_DATA_DIR || !fs.existsSync(CHROME_DATA_DIR)) {
 		console.error(`Chrome profile directory not found: ${CHROME_DATA_DIR}`);
 		console.error("Set BROWSER_TOOLS_CHROME_DATA_DIR to the Chrome profile root.");
@@ -114,12 +130,15 @@ for (const name of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
 	fs.rmSync(path.join(USER_DATA_DIR, name), { force: true });
 }
 
+const isFirstPersistent =
+	mode === "persistent-profile" && !fs.existsSync(path.join(USER_DATA_DIR, "Default", "Preferences"));
+
 spawn(
 	CHROME_BINARY,
 	[
 		`--remote-debugging-port=${PORT}`,
 		`--user-data-dir=${USER_DATA_DIR}`,
-		...(useProfile ? [`--profile-directory=${profileName}`] : []),
+		...(useCopiedProfile ? [`--profile-directory=${profileName}`] : []),
 		"--no-first-run",
 		"--no-default-browser-check",
 	],
@@ -146,4 +165,13 @@ if (!connected) {
 	process.exit(1);
 }
 
-console.log(`Chrome started on port ${PORT}${useProfile ? ` with copied profile '${profileName}'` : ""}.`);
+if (mode === "persistent-profile") {
+	console.log(`Chrome started on port ${PORT} with persistent profile.`);
+	if (isFirstPersistent) {
+		console.log("First run: log into sites you need in this window; sessions will be reused next time.");
+	}
+} else if (useCopiedProfile) {
+	console.log(`Chrome started on port ${PORT} with copied profile '${profileName}'.`);
+} else {
+	console.log(`Chrome started on port ${PORT} with a fresh isolated profile.`);
+}

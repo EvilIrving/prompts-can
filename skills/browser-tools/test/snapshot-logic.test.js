@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { JSDOM } from "jsdom";
-import { buildSnapshotInPage, resolveRefInPage } from "../lib/snapshot.js";
+import { buildSnapshotInPage, resolveRefInPage, mutateRefInPage } from "../lib/snapshot.js";
 
 function setupDom(html) {
 	const dom = new JSDOM(html, {
@@ -67,4 +67,23 @@ test("resolveRef returns coordinates for a real ref", () => {
 	assert.equal(typeof resolved.x, "number");
 	assert.equal(typeof resolved.y, "number");
 	assert.equal(resolved.tag, "button");
+	assert.equal(resolved.snapshotId, snap.snapshotId);
+});
+
+test("stale snapshot id is rejected", () => {
+	const window = setupDom(`<html><body><button>Go</button></body></html>`);
+	const snap = runInWindow(window, buildSnapshotInPage, [{ filter: "interactive" }]);
+	const m = snap.pageContent.match(/\[(ref_\d+)\]/);
+	const bad = runInWindow(window, resolveRefInPage, [{ ref: m[1], snapshotId: "snap_old" }]);
+	assert.equal(bad.error, "stale_snapshot");
+});
+
+test("fill mutates input value", () => {
+	const window = setupDom(`<html><body><input aria-label="Q" value="" /></body></html>`);
+	const snap = runInWindow(window, buildSnapshotInPage, [{ filter: "interactive" }]);
+	const m = snap.pageContent.match(/\[(ref_\d+)\]/);
+	assert.ok(m, "expected a ref in snapshot");
+	const result = runInWindow(window, mutateRefInPage, [{ ref: m[1], value: "hello", mode: "fill" }]);
+	assert.equal(result.ok, true);
+	assert.equal(window.document.querySelector("input").value, "hello");
 });

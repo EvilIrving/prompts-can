@@ -314,9 +314,129 @@ export function buildSnapshotInPage(options = {}) {
 	};
 }
 
-/** Self-contained for page.evaluate */
-export function resolveRefInPage(ref) {
+/**
+ * Self-contained for page.evaluate.
+ * Accepts a ref string or { ref, snapshotId?, checkOcclusion? }.
+ */
+export function resolveRefInPage(payload) {
 	const NS = "__browserToolsRefs";
+	const META = "__browserToolsSnapshotMeta";
+	const ref = typeof payload === "string" ? payload : payload && payload.ref;
+	const expectedSnapshotId =
+		typeof payload === "string" ? null : payload && payload.snapshotId ? payload.snapshotId : null;
+	const checkOcclusion =
+		typeof payload === "string" ? true : payload && payload.checkOcclusion !== false;
+
+	if (!ref) {
+		return { error: "invalid_argument", message: "ref is required." };
+	}
+
+	const meta = window[META];
+	if (expectedSnapshotId && meta && meta.snapshotId && meta.snapshotId !== expectedSnapshotId) {
+		return {
+			error: "stale_snapshot",
+			message:
+				'Snapshot "' +
+				expectedSnapshotId +
+				'" is no longer current (now "' +
+				meta.snapshotId +
+				'"). Re-run interactive snapshot.',
+			snapshotId: meta.snapshotId,
+		};
+	}
+
+	const reg = window[NS];
+	if (!reg || !reg.map || !reg.map[ref]) {
+		return {
+			error: "stale_ref",
+			message: 'No element found with reference: "' + ref + '". Re-run interactive snapshot.',
+			snapshotId: meta && meta.snapshotId ? meta.snapshotId : null,
+		};
+	}
+	const el = reg.map[ref].deref();
+	if (!el || !document.contains(el)) {
+		delete reg.map[ref];
+		return {
+			error: "stale_ref",
+			message: 'Element "' + ref + '" no longer exists on the page.',
+			snapshotId: meta && meta.snapshotId ? meta.snapshotId : null,
+		};
+	}
+	if (typeof el.scrollIntoView === "function") {
+		el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+	}
+	const r = el.getBoundingClientRect();
+	const x = r.left + r.width / 2;
+	const y = r.top + r.height / 2;
+
+	let coveredBy = null;
+	if (checkOcclusion && typeof document.elementFromPoint === "function" && r.width > 0 && r.height > 0) {
+		const top = document.elementFromPoint(x, y);
+		if (top && top !== el && !el.contains(top) && !top.contains(el)) {
+			const tag = top.tagName ? top.tagName.toLowerCase() : "unknown";
+			const id = top.id ? "#" + top.id : "";
+			const cls =
+				top.classList && top.classList.length
+					? "." + Array.from(top.classList).slice(0, 3).join(".")
+					: "";
+			const role = top.getAttribute && top.getAttribute("role");
+			const name =
+				(top.getAttribute && (top.getAttribute("aria-label") || top.getAttribute("title"))) ||
+				(top.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
+			coveredBy = {
+				tag,
+				selector: tag + id + cls,
+				role: role || null,
+				name: name || null,
+			};
+		}
+	}
+
+	return {
+		ok: true,
+		ref,
+		tag: el.tagName.toLowerCase(),
+		role: el.getAttribute("role") || null,
+		type: el.getAttribute("type") || null,
+		x,
+		y,
+		width: r.width,
+		height: r.height,
+		url: location.href,
+		snapshotId: meta && meta.snapshotId ? meta.snapshotId : null,
+		coveredBy,
+	};
+}
+
+/**
+ * Fill / select / check a ref in-page. Self-contained for page.evaluate
+ * (must not call other module functions — puppeteer serializes only this fn).
+ * payload: { ref, value, snapshotId?, mode?: "fill"|"select"|"check" }
+ */
+export function mutateRefInPage(payload) {
+	const NS = "__browserToolsRefs";
+	const META = "__browserToolsSnapshotMeta";
+	const ref = payload && payload.ref;
+	const expectedSnapshotId = payload && payload.snapshotId ? payload.snapshotId : null;
+	const mode = (payload && payload.mode) || "fill";
+	const value = payload && payload.value == null ? "" : String(payload.value);
+
+	if (!ref) return { error: "invalid_argument", message: "ref is required." };
+
+	const meta = window[META];
+	if (expectedSnapshotId && meta && meta.snapshotId && meta.snapshotId !== expectedSnapshotId) {
+		return {
+			error: "stale_snapshot",
+			message:
+				'Snapshot "' +
+				expectedSnapshotId +
+				'" is no longer current (now "' +
+				meta.snapshotId +
+				'"). Re-run interactive snapshot.',
+			snapshotId: meta.snapshotId,
+		};
+	}
+
 	const reg = window[NS];
 	if (!reg || !reg.map || !reg.map[ref]) {
 		return {
@@ -327,25 +447,93 @@ export function resolveRefInPage(ref) {
 	const el = reg.map[ref].deref();
 	if (!el || !document.contains(el)) {
 		delete reg.map[ref];
-		return {
-			error: "stale_ref",
-			message: 'Element "' + ref + '" no longer exists on the page.',
-		};
+		return { error: "stale_ref", message: 'Element "' + ref + '" no longer exists on the page.' };
 	}
+
 	if (typeof el.scrollIntoView === "function") {
 		el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
 	}
-	const r = el.getBoundingClientRect();
+
+	const tag = el.tagName.toLowerCase();
+	const type = (el.getAttribute("type") || "").toLowerCase();
+
+	if (mode === "check") {
+		const want =
+			value === "" || value === "true" || value === "1" || value === "on" || value === "yes"
+				? true
+				: value === "false" || value === "0" || value === "off" || value === "no"
+					? false
+					: Boolean(value);
+		if (tag === "input" && (type === "checkbox" || type === "radio")) {
+			if (el.checked !== want) el.click();
+			return { ok: true, action: "check", ref, checked: el.checked, tag, type };
+		}
+		const role = el.getAttribute("role");
+		if (role === "checkbox" || role === "switch" || role === "menuitemcheckbox") {
+			const pressed = el.getAttribute("aria-checked") === "true";
+			if (pressed !== want) el.click();
+			return {
+				ok: true,
+				action: "check",
+				ref,
+				checked: el.getAttribute("aria-checked") === "true",
+				tag,
+				role,
+			};
+		}
+		return {
+			error: "unsupported_element",
+			message: 'check requires checkbox/radio/switch; got <' + tag + '> type="' + type + '".',
+		};
+	}
+
+	if (mode === "select" || (mode === "fill" && tag === "select")) {
+		if (tag !== "select") {
+			return { error: "unsupported_element", message: "select requires a <select> element." };
+		}
+		const options = Array.from(el.options || []);
+		let match = options.find((o) => o.value === value);
+		if (!match) match = options.find((o) => (o.textContent || "").trim() === value);
+		if (!match) match = options.find((o) => (o.textContent || "").trim().includes(value));
+		if (!match) {
+			return {
+				error: "option_not_found",
+				message: 'No <option> matched "' + value.slice(0, 80) + '".',
+			};
+		}
+		el.value = match.value;
+		el.dispatchEvent(new Event("input", { bubbles: true }));
+		el.dispatchEvent(new Event("change", { bubbles: true }));
+		return {
+			ok: true,
+			action: "select",
+			ref,
+			value: match.value,
+			label: (match.textContent || "").trim().slice(0, 100),
+			tag,
+		};
+	}
+
+	if (tag === "input" || tag === "textarea" || el.isContentEditable) {
+		el.focus();
+		if (tag === "input" || tag === "textarea") {
+			const proto =
+				tag === "input" ? window.HTMLInputElement.prototype : window.HTMLTextAreaElement.prototype;
+			const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+			if (descriptor && descriptor.set) descriptor.set.call(el, value);
+			else el.value = value;
+			el.dispatchEvent(new Event("input", { bubbles: true }));
+			el.dispatchEvent(new Event("change", { bubbles: true }));
+		} else {
+			el.textContent = value;
+			el.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+		return { ok: true, action: "fill", ref, tag, type, length: value.length };
+	}
+
 	return {
-		ok: true,
-		ref,
-		tag: el.tagName.toLowerCase(),
-		role: el.getAttribute("role") || null,
-		x: r.left + r.width / 2,
-		y: r.top + r.height / 2,
-		width: r.width,
-		height: r.height,
-		url: location.href,
+		error: "unsupported_element",
+		message: "fill requires input/textarea/contenteditable/select; got <" + tag + ">.",
 	};
 }
 
@@ -372,4 +560,57 @@ export async function dispatchClick(page, x, y, options = {}) {
 	} finally {
 		await client.detach().catch(() => {});
 	}
+}
+
+export async function dispatchKey(page, key, options = {}) {
+	const client = await page.createCDPSession();
+	try {
+		const text = options.text || "";
+		if (text) {
+			await client.send("Input.insertText", { text });
+			return;
+		}
+		await client.send("Input.dispatchKeyEvent", {
+			type: "keyDown",
+			key,
+			code: options.code || key,
+			windowsVirtualKeyCode: options.keyCode,
+			nativeVirtualKeyCode: options.keyCode,
+		});
+		await client.send("Input.dispatchKeyEvent", {
+			type: "keyUp",
+			key,
+			code: options.code || key,
+			windowsVirtualKeyCode: options.keyCode,
+			nativeVirtualKeyCode: options.keyCode,
+		});
+	} finally {
+		await client.detach().catch(() => {});
+	}
+}
+
+const KEY_ALIASES = {
+	enter: { key: "Enter", code: "Enter", keyCode: 13 },
+	return: { key: "Enter", code: "Enter", keyCode: 13 },
+	tab: { key: "Tab", code: "Tab", keyCode: 9 },
+	escape: { key: "Escape", code: "Escape", keyCode: 27 },
+	esc: { key: "Escape", code: "Escape", keyCode: 27 },
+	backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
+	delete: { key: "Delete", code: "Delete", keyCode: 46 },
+	space: { key: " ", code: "Space", keyCode: 32 },
+	arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
+	arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+	arrowleft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+	arrowright: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
+};
+
+export function normalizeKey(raw) {
+	const trimmed = String(raw || "").trim();
+	if (!trimmed) return null;
+	const lower = trimmed.toLowerCase();
+	if (KEY_ALIASES[lower]) return KEY_ALIASES[lower];
+	if (trimmed.length === 1) {
+		return { key: trimmed, code: "Key" + trimmed.toUpperCase(), text: trimmed };
+	}
+	return { key: trimmed, code: trimmed };
 }

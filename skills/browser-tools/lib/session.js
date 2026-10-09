@@ -24,38 +24,47 @@ export async function connectBrowser(options = {}) {
 
 	// Prefer /json/version websocket for robustness (ai-digest pattern).
 	let browserWSEndpoint;
-	try {
+	{
 		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		const res = await fetch(`${browserURL.replace(/\/$/, "")}/json/version`, {
-			signal: controller.signal,
-		});
-		clearTimeout(timer);
-		if (res.ok) {
-			const json = await res.json();
-			browserWSEndpoint = json.webSocketDebuggerUrl;
+		const fetchTimer = setTimeout(() => controller.abort(), timeoutMs);
+		try {
+			const res = await fetch(`${browserURL.replace(/\/$/, "")}/json/version`, {
+				signal: controller.signal,
+			});
+			if (res.ok) {
+				const json = await res.json();
+				browserWSEndpoint = json.webSocketDebuggerUrl;
+			}
+		} catch {
+			// fall through to browserURL connect
+		} finally {
+			clearTimeout(fetchTimer);
 		}
-	} catch {
-		// fall through to browserURL connect
 	}
 
 	const connectPromise = browserWSEndpoint
 		? puppeteer.connect({ browserWSEndpoint, defaultViewport: null })
 		: puppeteer.connect({ browserURL, defaultViewport: null });
 
+	let connectTimer;
 	try {
 		return await Promise.race([
 			connectPromise,
-			new Promise((_, reject) =>
-				setTimeout(() => reject(new Error(`connect timeout after ${timeoutMs}ms`)), timeoutMs),
-			),
+			new Promise((_, reject) => {
+				connectTimer = setTimeout(
+					() => reject(new Error(`connect timeout after ${timeoutMs}ms`)),
+					timeoutMs,
+				);
+			}),
 		]);
 	} catch (error) {
 		throw new SessionError(
 			"browser_unavailable",
-			`Could not connect to Chrome at ${browserURL}: ${error.message}. Run browser-start.js --profile first.`,
+			`Could not connect to Chrome at ${browserURL}: ${error.message}. Run browser-start.js first (persistent profile by default; --fresh for a clean session).`,
 			{ retryable: true },
 		);
+	} finally {
+		clearTimeout(connectTimer);
 	}
 }
 
@@ -204,19 +213,47 @@ export async function resolvePage(browser, selector = {}) {
 
 	if (preferResearchState) {
 		const state = readResearchState();
+		const bind = (match) => {
+			const targetInfo = publicTarget(match);
+			// Keep session pinned to the live tab we actually bound (URL may change after nav).
+			writeResearchState({
+				...(state || {}),
+				targetId: targetInfo.id,
+				url: targetInfo.url,
+				updatedAt: new Date().toISOString(),
+			});
+			return {
+				page: match._page,
+				target: targetInfo,
+				all: publicTargets(targets),
+			};
+		};
+		// targetId is source of truth — keep it across in-tab navigations.
 		if (state?.targetId) {
 			const match = targets.find((t) => t.id === state.targetId);
-			if (match) {
-				return {
-					page: match._page,
-					target: publicTarget(match),
-					all: publicTargets(targets),
-				};
-			}
+			if (match) return bind(match);
+		}
+		// Fall back: locate by last research URL when target id is gone.
+		if (state?.url) {
+			const byUrl = targets.filter(
+				(t) =>
+					t.url === state.url ||
+					t.url.startsWith(state.url) ||
+					state.url.startsWith(t.url) ||
+					urlsLooselyRelated(t.url, state.url),
+			);
+			if (byUrl.length === 1) return bind(byUrl[0]);
 		}
 	}
 
-	const usable = targets.filter((t) => t.url && t.url !== "about:blank");
+	const usable = targets.filter(
+		(t) =>
+			t.url &&
+			t.url !== "about:blank" &&
+			!t.url.startsWith("chrome://") &&
+			!t.url.startsWith("chrome-extension://") &&
+			!t.url.startsWith("devtools://"),
+	);
 	const pool = usable.length > 0 ? usable : targets;
 
 	if (pool.length === 0) {
@@ -244,6 +281,20 @@ export async function resolvePage(browser, selector = {}) {
 		target: publicTarget(pool[0]),
 		all: publicTargets(targets),
 	};
+}
+
+function urlsLooselyRelated(a, b) {
+	try {
+		const ua = new URL(a);
+		const ub = new URL(b);
+		if (ua.origin !== ub.origin) return false;
+		// Same path prefix (ignore hash/query drift)
+		const pa = ua.pathname.replace(/\/$/, "") || "/";
+		const pb = ub.pathname.replace(/\/$/, "") || "/";
+		return pa === pb || pa.startsWith(pb) || pb.startsWith(pa);
+	} catch {
+		return false;
+	}
 }
 
 function publicTarget(t) {
