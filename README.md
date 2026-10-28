@@ -24,6 +24,12 @@
 | [`brand-writing`](skills/brand-writing/SKILL.md) | 写品牌商业分析 | 将研究或口述打磨成长文和短视频脚本，并优先核查事实。 |
 | [`figma-guide`](skills/figma-guide/SKILL.md) | 问 Figma / UI UX / 原型动画 | 以快捷键、批量操作和可扩展结构优先，指导从概念到交付的 Figma 设计。 |
 
+## dstack
+
+[`dstack/`](dstack/README.md) 是独立的一整套严格工程 skill：53 个 skill、23 个 playbook、25 个 principle，改造自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，去掉了 Grok Bot / Cursor 专有层和按角色配模型的机制，改成任意 harness 通用（pi、Claude Code、Codex、Grok、Cursor）。
+
+整体是一个包，不按上面「一个目录一个习惯」拆开：里面的 skill 互相用相对路径引用（`../onacat-mode/playbooks/`），摊平会全断。安装和使用看 [`dstack/README.md`](dstack/README.md)。
+
 ## Prompts
 
 | 文件 | 作用 |
