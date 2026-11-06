@@ -17,4 +17,4 @@ For guidance on which skill or playbook fits your task, use [`onacat-help`](./sk
 
 - **Playbooks** (`skills/onacat-mode/playbooks/`): investigation, bug fix, perf issue, feature, refactoring, prototype, visual parity, eval, babysit, shipping, overnight runs.
 - **Principles** (`skills/principle-*/`): laziness protocol, model the domain, type system discipline, prove it works, test behavior not implementation.
-- **Key Skills** (`skills/*/`): `how`, `why`, `architect`, `arena`, `swarm`, `interrogate`, `tdd`, `no-comments`, `unslop`, `reflect`, `correct`, `technical-writing`, `statechart`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, `setup-dstack`.
+- **Key Skills** (`skills/*/`): `how`, `why`, `architect`, `arena`, `swarm`, `interrogate`, `tdd`, `no-comments`, `unslop`, `reflect`, `correct`, `technical-writing`, `statechart`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, `setup-dstack`, `seamless-blend`, `seamless-clean`.
