@@ -23,7 +23,11 @@ providers/chatgpt-desktop/chatgpt-switch/auth.*.json
 __pycache__/
 *.py[cod]
 
+# Dependencies & build
+node_modules/
+dist/
+*.tsbuildinfo
+
 # Local system-prompts archives (do not commit)
 system-prompts/catalogs/
 system-prompts/pi/system_prompts_leaks-main/
-skills/browser-tools/node_modules
