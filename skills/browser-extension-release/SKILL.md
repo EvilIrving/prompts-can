@@ -126,6 +126,20 @@ Tag release workflow:
 - Create a GitHub Release and attach generated ZIPs.
 - Do not auto-submit to extension stores unless the user explicitly asks and credentials are available.
 
+## Repo layout and script names
+
+Public surface lives in `docs/` (GitHub Pages source); private release material lives in `release-docs/`.
+
+- `README.md`: user value, supported platforms, install, privacy and support links.
+- `docs/index.html`: landing page with canonical, Open Graph, Twitter card and `SoftwareApplication` JSON-LD.
+- `docs/privacy.html`: plain-language answers to every item under Privacy page checklist, with no permission ids, endpoint URLs, request fields, thresholds or code.
+- `docs/install.html`: never hardcodes a version; it links to the Releases page.
+- `release-docs/`: store backend fields, checklists, commands and manual smoke steps. Never published, never linked from public pages.
+
+`package.json` defines `validate`, `package`, `release:check` and a `release` script that runs them in order. The package script builds each platform ZIP from an explicit staging directory after asserting that every file its manifest references exists. The check script unzips each ZIP and verifies the manifest version and MV3, and fails when source files, docs, build directories, keys or system junk leaked in.
+
+CI has two workflows. `validate.yml` runs `npm ci` (when dependencies exist) and `npm run release` on `main` and on pull requests. `release.yml` runs the same commands on `v*` tags, uploads the ZIPs and creates a GitHub Release from existing or generated notes. The version is edited in exactly one authoritative place, and manifest and package metadata must agree.
+
 ## Copy audit rules
 
 Apply these to all public copy:
