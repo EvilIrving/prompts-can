@@ -1,4 +1,0 @@
-version: 1.0.0
-target: 
- 
-Transform the subject in the reference photo into a minimalist hand-drawn doodle illustration. Use simple black ink lines on a plain white paper background. Keep only the most recognizable silhouette, pose, and a few key features. Draw with loose, slightly wobbly, imperfect single-weight lines, like a quick sketch made with a marker or pen. Use very sparse details, lots of negative space, and a naive playful feeling. If needed, add tiny motion lines or one or two ground lines to suggest movement or placement. Use occasional small solid black filled areas only when necessary. Do not add realistic shading, gradients, textures, 3D rendering, volumetric lighting, detailed fur, detailed facial features, complex background, or polished vector smoothness.
