@@ -12,17 +12,59 @@
 
 ## Skills
 
+共 22 个。没有统一安装入口，按需拷走或软链。
+
+### 对话与记忆
+
 | Skill | 时机 | 作用 |
 | :--- | :--- | :--- |
-| [`pre-commit`](skills/pre-commit/SKILL.md) | 要提交 | 按 staged diff 生成 Conventional Commits 中文标题，确认后 `git commit`。 |
-| [`session-summary`](skills/session-summary/SKILL.md) | 要复盘当前会话 | 简洁、如实地总结这次对话发生了什么。 |
-| [`task-handoff`](skills/task-handoff/SKILL.md) | 要换窗口或执行者继续任务 | 保存当前状态、已完成项、待办、阻塞和第一个后续动作。 |
+| [`inquiry`](skills/inquiry/SKILL.md) | 只想调查或聊清楚 | 只读检查项目、按证据回答，不改文件也不出实施计划。 |
+| [`session-summary`](skills/session-summary/SKILL.md) | 要复盘当前会话 | 如实总结这次对话发生了什么，不写交接包。 |
+| [`task-handoff`](skills/task-handoff/SKILL.md) | 要换窗口或换执行者 | 存下当前状态、已完成、待办、阻塞和第一个后续动作。 |
 | [`project-memory`](skills/project-memory/SKILL.md) | 要长期记住项目知识 | 将持续有效的决策、约束和经验写入项目根 `PROJECT_MEMORY.md`。 |
-| [`inquiry`](skills/inquiry/SKILL.md) | 只想调查或聊清楚 | 只读检查项目并根据证据回答，不修改文件或制定实施计划。 |
-| [`icon-generate`](skills/icon-generate/SKILL.md) | 要 Logo / SVG | 读 README 或代码定主题，按偏 Apple 的图标思路出图。 |
+| [`save-note`](skills/save-note/SKILL.md) | 要存进个人笔记库 | 把调研结论、操作流程、踩坑记录写进 `~/notes`，也负责从笔记里查。 |
+
+### 界面与视觉
+
+| Skill | 时机 | 作用 |
+| :--- | :--- | :--- |
+| [`ui-copy-review`](skills/ui-copy-review/SKILL.md) | 要审文案 | 彻查用户可见文案，只输出「A 改成 B」清单。 |
+| [`figma-guide`](skills/figma-guide/SKILL.md) | 问 Figma / UI UX / 原型动画 | 以快捷键、批量操作和可扩展结构优先，带从概念到交付的 Figma 设计。 |
+| [`mobile-ios-design`](skills/mobile-ios-design/SKILL.md) | 做 iOS 界面 | 按 HIG 与 SwiftUI 的实际模式出设计和实现建议。 |
+| [`native-feel-cross-platform-desktop`](skills/native-feel-cross-platform-desktop/SKILL.md) | 桌面应用看着像网页 | 找出 web 味的交互与渲染，改成原生手感。 |
+| [`dmg-background`](skills/dmg-background/SKILL.md) | 要 DMG 安装背景 | 设计并接入 macOS 安装器背景图。 |
+
+### 浏览器与自动化
+
+| Skill | 时机 | 作用 |
+| :--- | :--- | :--- |
+| [`browser-tools`](skills/browser-tools/SKILL.md) | 网页内容抓不全 | 用本机 Chrome + CDP 读真实渲染内容，处理登录、验证、展开、翻页。 |
+| [`boss-zhipin-assistant`](skills/boss-zhipin-assistant/SKILL.md) | 要半自动找岗投递 | CDP 接真 Chrome 抓岗位、截图、排优先级、写打招呼语，投递前必须你确认。 |
+| [`ai-digest`](skills/ai-digest/SKILL.md) | 要每日 AI 早报 | 从 RSS / GitHub / HN / arXiv / X 等抓素材，写成一篇连贯早报。 |
+| [`mole`](skills/mole/SKILL.md) | 要清 Mac 磁盘、卸软件 | 用 Mole CLI 清理、深卸、分析磁盘占用，不自己写清理脚本。 |
+
+### 发布
+
+| Skill | 时机 | 作用 |
+| :--- | :--- | :--- |
+| [`browser-extension-release`](skills/browser-extension-release/SKILL.md) | 扩展要上多平台 | 打包矩阵、商店文案、隐私页、CI 与 GitHub Release 一条链。 |
+| [`chrome-store-check`](skills/chrome-store-check/SKILL.md) | 扩展要上 Chrome 商店 | 上架前专项检查：阻塞项、声明矛盾、问卷答案、商店文案草稿。 |
+| [`ios-release`](skills/ios-release/SKILL.md) | iOS 要发版 | 扫代码生成上架就绪清单。 |
+
+### 内容与调研
+
+| Skill | 时机 | 作用 |
+| :--- | :--- | :--- |
+| [`brand-writing`](skills/brand-writing/SKILL.md) | 写品牌商业分析 | 打磨成可发布的长文或短视频脚本，事实优先核查。 |
+| [`buying-research`](skills/buying-research/SKILL.md) | 要买大件 | 拆到部件 / BOM 扒用料，核心参数翻译人话，抓出减配重灾区与硬货差价。 |
+| [`growth`](skills/growth/SKILL.md) | 要推广开源或独立项目 | 发布、文案、截图、社交、定位、落地页、社区增长。 |
 | [`book-metadata`](skills/book-metadata/SKILL.md) | 整理 txt 书 | 补 frontmatter、纠年份、改名。 |
-| [`brand-writing`](skills/brand-writing/SKILL.md) | 写品牌商业分析 | 将研究或口述打磨成长文和短视频脚本，并优先核查事实。 |
-| [`figma-guide`](skills/figma-guide/SKILL.md) | 问 Figma / UI UX / 原型动画 | 以快捷键、批量操作和可扩展结构优先，指导从概念到交付的 Figma 设计。 |
+
+### 产品思考
+
+| Skill | 时机 | 作用 |
+| :--- | :--- | :--- |
+| [`office-hours`](skills/office-hours/SKILL.md) | 想法还没写代码 | 两种模式逼问：创业方向用 6 个问题验需求，副业 / 练手做设计脑暴，产出设计文档。 |
 
 ## dstack
 
@@ -32,10 +74,23 @@
 
 ## Prompts
 
-| 文件 | 作用 |
+[`prompts/agent-prompts.md`](prompts/agent-prompts.md) 一份文件装全部 prompt，一条一个 `## Prompt N`，用的时候整段复制。
+
+| # | 作用 |
 | :--- | :--- |
-| [`simple-reply.md`](prompts/simple-reply.md) | 全中文、短、无列表寒暄。 |
-| [`hand-drawn.md`](prompts/hand-drawn.md) | 参考图转极简手绘线稿，少细节。 |
+| [1](#prompt-1) | 品质标准：按获奖作品的标准自检，反复提升到达标 |
+| [2](#prompt-2) | 让 agent 用自己的话复述目标与要解决的问题 |
+| [3](#prompt-3) | 不估工时，拆成可验证单元并给检查命令与依赖顺序 |
+| [4](#prompt-4) | 代码全由 agent 维护，不因工作量大而缩范围 |
+| [5](#prompt-5) | 用 subagent 对抗评审方案，含模型清单与核对规则 |
+| [6](#prompt-6) | 提交工作区改动：拆提交、写 message、push 前先 fetch |
+| [7](#prompt-7) | 用户可见文案彻查，只输出「A 改成 B」清单 |
+| [8](#prompt-8) | 全中文、10 句以内、不用列表寒暄的回复风格 |
+| [9](#prompt-9) | 参考图转极简手绘线稿 |
+| [10](#prompt-10) | 抠图，产出 1:1 透明背景 PNG |
+| [11](#prompt-11) | 模型与网关参考：协议、模型表、价格、已知不一致 |
+| [12](#prompt-12) | 按源机栈复刻 Mac 终端环境与开发工具链 |
+| [13](#prompt-13) | 选购分析：拆产品线与价位档，扒硬件用料，翻成日常影响，点出减配重灾区和话术 |
 
 ## 怎么用
 
