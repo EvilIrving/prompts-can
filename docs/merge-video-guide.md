@@ -1,27 +1,31 @@
-将 temp 文件夹下的 15 个视频合并在一起，并且在合并后对最终合成的视频进行压缩
+# 视频片段合并与压缩速查
 
-### 完整流程
+将同一目录（如 `temp/`）下的多段 `.mp4` 视频无损拼接后统一压缩为 H.264 成品。
 
-将上述步骤整合起来，完整的流程如下：
+## 标准流程
 
-1. 创建文件列表：
+1. 生成拼接列表 `filelist.txt`：
 
+```bash
 ls temp/*.mp4 | sed "s/^/file '/;s/$/'/" > filelist.txt
+```
 
-or
+2. 按原编码直接拼接：
 
-find temp -name "*.mp4" -exec echo "file '{}'" \; > filelist.txt
-   2. 合并视频：
-
+```bash
 ffmpeg -f concat -safe 0 -i filelist.txt -c copy merged_video.mp4
-   3. 压缩视频：
+```
 
+3. 压缩输出视频：
+
+```bash
 ffmpeg -i merged_video.mp4 -vcodec libx264 -crf 23 -preset medium compressed_video.mp4
+```
 
----
+## 格式不一致时的预处理
 
-### 注意事项
+若源片段的编码参数或分辨率不统一导致 `concat` 失败，先统一重编码为相同规格后再拼接：
 
-2. **视频格式一致性**：如果视频的编码格式、分辨率等不一致，可能会导致合并失败。在这种情况下，可以在合并前统一转码：
-
+```bash
 ffmpeg -i input.mp4 -vf "scale=1280:720" -c:v libx264 -crf 23 -preset medium output.mp4
+```

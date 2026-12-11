@@ -1,4 +1,6 @@
-# Whisper 本地部署指南
+# OpenAI Whisper 独立 Conda 环境部署备忘
+
+> 面向需要独立运行上游 `openai-whisper` Python 包的场景（本机日常快速转写优先使用 `local-environment` 中的 `sensevoice-asr`）。
 
 ## 安装 Conda（Miniforge）
 

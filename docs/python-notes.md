@@ -1,18 +1,13 @@
-常用场景
+# Python 环境管理与常用场景速查表
 
-  | 场景          | 推荐                         |
-  |-------------|----------------------------|
-  | 快速临时分享文件    | python -m http.server      |
-  | 开发 API/前端项目 | Flask 或 FastAPI            |
-  | Django 项目开发 | python manage.py runserver |
-  | 生产环境        | Nginx + uWSGI/Gunicorn     |
+## 常用场景
 
-  最简单的方式就是 python3 -m http.server，无需任何依赖。
- 下面按你给出的「yt-dlp 字幕下载指南」风格，整理一份 **「Python 环境管理 & 常用命令速查表」**，直接复制即可保存。  
-
---------------------------------------------------
-
-# Python 环境管理速查表
+| 场景 | 推荐 |
+|------|------|
+| 快速临时分享文件 | `python3 -m http.server`（无需任何第三方依赖） |
+| 开发 API / 前端项目 | Flask 或 FastAPI |
+| Django 项目开发 | `python3 manage.py runserver` |
+| 生产环境 | Nginx + uWSGI / Gunicorn |
 
 ## 安装与升级
 

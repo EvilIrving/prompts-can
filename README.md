@@ -66,15 +66,18 @@
 | :--- | :--- | :--- |
 | [`office-hours`](skills/office-hours/SKILL.md) | 想法还没写代码 | 两种模式逼问：创业方向用 6 个问题验需求，副业 / 练手做设计脑暴，产出设计文档。 |
 
-## dstack
+## dstack 与 dstack-cn
 
-[`dstack/`](dstack/README.md) 是独立的一整套严格工程 skill：53 个 skill、23 个 playbook、25 个 principle，改造自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，去掉了 Grok Bot / Cursor 专有层和按角色配模型的机制，改成任意 harness 通用（pi、Claude Code、Codex、Grok、Cursor）。
+[`dstack/`](dstack/README.md) 是独立的一整套跨 harness 严格工程 skill 包（61 个 skill、22 个 playbook、25 个 principle，同时作为本机 `~/.agents/skills/` 全局工程技能的软链真源），[`dstack-cn/`](dstack-cn/README.md) 是与之结构一一对应的中文版，上游同步与双语校验规则见 [`dstack/tools/sync-rules.md`](dstack/tools/sync-rules.md)。
 
-整体是一个包，不按上面「一个目录一个习惯」拆开：里面的 skill 互相用相对路径引用（`../onacat-mode/playbooks/`），摊平会全断。安装和使用看 [`dstack/README.md`](dstack/README.md)。
+整体是一个包，不按上面「一个目录一个习惯」拆开：里面的 skill 互相用相对路径引用（`../onacat-mode/playbooks/`），摊平会全断。安装和使用看 [`dstack/README.md`](dstack/README.md) 与 [`dstack/docs/guide/README.md`](dstack/docs/guide/README.md)。
 
 ## Prompts
 
-[`prompts/agent-prompts.md`](prompts/agent-prompts.md) 一份文件装全部 prompt，一条一个 `## Prompt N`，用的时候整段复制。
+- [`prompts/agent-prompts.md`](prompts/agent-prompts.md)：常用专项 prompt 合集，一条一个 `## Prompt N`，用的时候整段复制。
+- [`prompts/harness-operating-law.md`](prompts/harness-operating-law.md)：通用生产级总调度底盘（Harness）与子代理上下文防火墙运作法则提示词。
+- [`prompts/pi-simplify-提示词.md`](prompts/pi-simplify-提示词.md)：`pi-simplify` `/simplify` 代码精简提示词中文对照版。
+- [`prompts/translation-prompt.zh.md`](prompts/translation-prompt.zh.md)：长文档双语配对自动翻译流水线提示词模板。
 
 | # | 作用 |
 | :--- | :--- |
@@ -91,6 +94,15 @@
 | [11](#prompt-11) | 模型与网关参考：协议、模型表、价格、已知不一致 |
 | [12](#prompt-12) | 按源机栈复刻 Mac 终端环境与开发工具链 |
 | [13](#prompt-13) | 选购分析：拆产品线与价位档，扒硬件用料，翻成日常影响，点出减配重灾区和话术 |
+
+## 参考文档与配套工具目录
+
+- [`docs/`](docs/)：专题备忘与工作法指南（[`chatgpt-goal-directed-effort.md`](docs/chatgpt-goal-directed-effort.md)、[`openai-whisper-notes.md`](docs/openai-whisper-notes.md)、[`python-notes.md`](docs/python-notes.md)、[`yt-dlp-notes.md`](docs/yt-dlp-notes.md)、[`merge-video-guide.md`](docs/merge-video-guide.md)）。
+- [`system-prompts/catalogs/`](system-prompts/catalogs/)：Anthropic × OpenAI 研究与工程文章阅读总表 [`CATALOG.md`](system-prompts/catalogs/CATALOG.md) 及 39 篇工程技术精译索引 [`engineering/README.md`](system-prompts/catalogs/engineering/README.md)。
+- [`providers/`](providers/)：跨客户端（Claude Code / Codex / Grok / Pi）模型与中转网关配置脚本及 [`providers/pi/README.md`](providers/pi/README.md)。
+- [`python/`](python/)：播客摘要重构规格 [`python/podcast/README.md`](python/podcast/README.md) 与招聘抓取脚本 `python/scraper-boss/`。
+- [`shell/`](shell/)：macOS 新机初始化脚本与完整装机指南 [`shell/mac-init/macos-setup-guide.md`](shell/mac-init/macos-setup-guide.md) 及 `skillmesh.sh` 等运维脚本。
+- [`userscripts/`](userscripts/)：浏览器用户脚本合集。
 
 ## 怎么用
 
