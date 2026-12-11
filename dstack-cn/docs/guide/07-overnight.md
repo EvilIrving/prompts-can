@@ -43,12 +43,12 @@ keep going until done. if you're truly stuck after a few hours, stop and write u
 
 ```mermaid
 flowchart TD
-    A[检查完成判定条件] --> B[做幅度最小且合理的改动]
-    B --> C[在真实产物上验证]
-    C --> D{是否有进展？}
-    D -->|是| E[提交 commit]
-    D -->|否| F[舍弃改动]
-    E --> G[记录一条决策日志]
+    A[Check the finish condition] --> B[Make the smallest justified change]
+    B --> C[Verify against the real artifact]
+    C --> D{Progress?}
+    D -->|Yes| E[Commit]
+    D -->|No| F[Discard]
+    E --> G[Log one decision row]
     F --> G
     G --> A
 ```
@@ -71,7 +71,7 @@ flowchart TD
 
 ## 当面对的是任务队列而非单一任务
 
-上述契约适用于将单个任务推进到明确终态。有些夜晚你需要处理更多任务：例如一组互不关联的改动队列，或一整套大型项目规划。以下三套 playbook 可以将相同的信任机制成倍放大。
+上述契约适用于将单个任务推进到明确终态。有些夜晚你需要处理更多任务：例如一组互不关联的改动队列，或一整套大型项目规划。以下两套 playbook 和一个 skill 可以把相同的信任机制成倍放大。
 
 [Autopilot-full](../../skills/onacat-mode/playbooks/autopilot-full.md) 负责将互不依赖的 PR 队列一路推进到完全合并。每个 PR 分配一位专职负责人 Agent，全程负责从构建直至合并；任何负责人均无权仅凭自身裁定擅自合并。一组全新的验证集群会对负责人准备就绪的最新 commit 开展全面核验。后续的 rebase 变基或微小修正只需分配一个全新的验证者；仅在引入新行为或出现大面积 diff 时才会重新拉起全量验证集群。唯有在即将合并的补丁上获得干净彻底的验证裁决后，才被授权合入：
 
@@ -85,15 +85,15 @@ flowchart TD
 /onacat-mode autopilot these five changes, but don't merge. i'll land them in the morning.
 ```
 
-[Orchestrate](../../skills/onacat-mode/playbooks/orchestrate.md) 适用于跨越单一 Agent 生命周期的庞大工程：耗时数天、包含多层堆叠 PR、在一个常驻统筹会话下协调大量 subagent 舰队。统筹员负责决定由哪个 Agent 承担哪一部分工作，严格验收各自的产出，且自身绝不亲自动手写业务代码。如果单个 Agent 能在一个会话内搞定，该 playbook 会自动将你导流回上述夜间单任务契约：
+跨包的整套工程（比如把每个包都迁到新方案）没有自己的 playbook。`/onacat-mode` 会把这类大范围、跨模块的工作路由给 [`/figure-it-out`](../../skills/figure-it-out/SKILL.md)，由它给这套工作设计一次严谨的运行：
 
 ```text
-/onacat-mode orchestrate the store migration. own it until every package is converted and merged. i'll check in twice a day.
+/onacat-mode migrate every package to the new store. own it until each one is converted and merged. i'll check in twice a day.
 ```
 
 ## 并行推进多个项目
 
-[Orchestrate playbook](../../skills/onacat-mode/playbooks/orchestrate.md) 将整个工程全权交由一位统筹 Agent 管理。统筹员不写业务代码，它指挥各个 subagent，每个任务单元由独立的 subagent 负责，并通过 git worktree 和调度器心跳进行环境隔离，保持各阶段在多轮交互间持续推进。发送给统筹员的指令前加上 `/onacat-mode`，其派生出的所有 subagent 均会自动遵循相关 playbook。
+一条常驻的统筹对话给一个 Agent 一条持续的线程。统筹员不写业务代码，它指挥各个 subagent，一个任务单元派一个，而如果你的 harness 把 subagent 跑在后台或别的机器上，你合上笔记本时活还在继续。发给统筹员的指令前加上 `/onacat-mode`，它派生出的 subagent 就会遵循相关 playbook。它启动的每个 Agent 都会先读 [`worker.md`](../../skills/onacat-mode/worker.md)，所以 worker 会守住启动时定下的标准、可逆的决定自己拍而不是来问你、并把 PR 开成待评审状态。
 
 几项实用的协作习惯：
 

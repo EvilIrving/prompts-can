@@ -14,7 +14,7 @@ license: MIT
 
 ### 0. 检查现有 skill
 
-递归查找匹配用户 ID 的 `.cursor/skills/**/*-mode/SKILL.md` 与 `~/.cursor/skills/*-mode/SKILL.md`。模式 skill 可以存放在个人分类目录下（`.cursor/skills/<handle>/`），不仅限于顶级目录。若已存在，向用户确认意图（除非用户已明确说明“更新我的 skill”等）：
+递归查找 dstack 装进去的那些 skills 目录里匹配用户 handle 的 `**/*-mode/SKILL.md`，项目里和用户主目录里都找。模式 skill 可以存放在个人分类目录下（`.agents/skills/<handle>/`），不仅限于顶级目录。若已存在，向用户确认意图（除非用户已明确说明“更新我的 skill”等）：
 
 - 更新现有 skill（再次运行时的默认选项）
 - 全新重新编写（极少见，执行前先问明原因）
@@ -28,7 +28,7 @@ license: MIT
 
 在散播任务前先定位当前 workspace 的对话记录路径。系统提示词指明了 workspace 的对话记录目录。只使用该路径。切勿跨路径查找 `other workspaces' transcripts */`，以免越过 workspace 边界读到其他项目的不相关私有对话。
 
-在该范围内排查近期 agent 对话，提炼反复出现的规律。针对不同历史切片（例如最近 2 到 4 周，拆分成 3 个切片以保证素材充足）并行启动多个 subagent（子代理）。参照 **onacat-mode** skill 的 Subagents 章节，为具体任务选择匹配的 subagent 推理深度以及快速或标准速率。各切片挖掘 subagent 读取父层提供的 workspace 局部路径下的记录，检索下列信号，并返回带有证据指针的结构化规律摘要。值得挖掘的默认信号：
+在该范围内排查近期 agent 对话，提炼反复出现的规律。针对不同历史切片（例如最近 2 到 4 周，拆分成 3 个切片以保证素材充足）并行启动多个 subagent（子代理）。参照 **onacat-mode** skill 的 Subagents 章节，为每个子代理选择匹配的推理档位。各切片挖掘 subagent 读取父层提供的 workspace 局部路径下的记录，检索下列信号，并返回带有证据指针的结构化规律摘要。值得挖掘的默认信号：
 
 - 回复偏好（篇幅、语气、格式、“讲通俗点”等纠偏指示）
 - 委派习惯（subagent、模型选型、专项工作流、并行度）

@@ -2,11 +2,11 @@
 
 Rigorous engineering skills for coding agents. If you want to go fast, go deep first: dstack helps you write less, but higher-quality code.
 
-dstack is a harness-agnostic fork of [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan. It keeps the substance, the playbooks, the principles, the review standards, and drops the harness-specific packaging and the model-role configuration. Every skill follows the [Agent Skills spec](https://agentskills.io/specification), so the same directory loads in pi, Claude Code, Grok, Codex, and Cursor.
+dstack is a harness-agnostic fork of [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan. It keeps the substance, the playbooks, the principles, the review standards, and drops the harness-specific packaging. Model configuration stays, in one portable file instead of a rule per harness. Every skill follows the [Agent Skills spec](https://agentskills.io/specification), so the same directory loads in pi, Claude Code, Grok, Codex, and Cursor.
 
 ## What it is
 
-Fifty-three skills, twenty-three playbooks, and twenty-five principles, all as plain `SKILL.md` files.
+Sixty-one skills, twenty-two playbooks, and twenty-five principles, all as plain `SKILL.md` files.
 
 - **Playbooks** are step lists inside `onacat-mode`: investigation, bug fix, perf issue, feature, refactoring, prototype, visual parity, eval, babysit, shipping, overnight runs, and more. They carry the method.
 - **Principles** are one-rule skills, laziness protocol, model the domain, type system discipline, prove it works, test behavior not implementation. `onacat-mode` cites them by name, and so can you.
@@ -16,12 +16,12 @@ The entry point is `onacat-mode`. It reads the request, matches a playbook, copi
 
 ## What changed from pstack
 
-- Renamed: `pstack` to `dstack`, the `poteto-` persona prefix to `onacat-` (`onacat-mode`, `onacat-help`, `onacat-agent`).
+- Renamed the package: `pstack` to `dstack`. The persona names, `onacat-mode`, `onacat-help`, and `onacat-agent`, carry over unchanged.
 - Removed the Grok Bot and Cursor packaging: the plugin manifests, the marketplace entries, `make-bot-ui`, and the Slack automation pack.
-- Removed all model configuration. There is no `setup-*` skill, no per-role model rule, no model slugs. A subagent inherits the session model.
+- Rewrote the model setup. dstack keeps one settings file, [`dstack-models.md`](dstack-models.md), written by [`setup-dstack`](skills/setup-dstack/SKILL.md), with one line per role and a reasoning budget on top. No model slug is hardcoded: a role the file leaves out, or sets to `inherit-parent` or `auto`, runs on the session model.
 - Rewrote every harness-specific reference. Delegation now says "use your harness's subagent mechanism", with the call shape per harness in [`skills/onacat-mode/references/harnesses.md`](skills/onacat-mode/references/harnesses.md).
 - Frontmatter is cut to the portable fields: `name`, `description`, and `license`.
-- Dropped the Cursor-only routing fields (`paths`, `icon`, `color`, `disable-model-invocation` where it hid a skill), the Claude Code adapter doc, and the generated harness trees. Every harness difference lives in one file instead of one adapter per harness.
+- Dropped the Cursor-only routing fields (`paths`, `icon`, `color`), the Claude Code adapter doc, and the generated harness trees. Every harness difference lives in one file instead of one adapter per harness.
 
 ## Install
 
@@ -33,7 +33,9 @@ Copy or symlink the `skills/` directory where your harness looks.
 | Claude Code | `~/.claude/skills/` |
 | Grok | `~/.grok/skills/` |
 | Codex | `~/.codex/skills/` |
-| Cursor | `~/.cursor/skills/` |
+| Cursor | `~/.cursor/skills/` or `.cursor/skills/` |
+
+Every harness's skills directory, Cursor's included, and its project-scoped path are in [harnesses.md](skills/onacat-mode/references/harnesses.md).
 
 Whole pack at once, keeping the guide and agent definitions reachable:
 
@@ -86,4 +88,4 @@ docs/guide/               the guide
 
 ## Credits and license
 
-Forked from pstack by [Lauren Tan](https://github.com/poteto). MIT, see [LICENSE](LICENSE).
+Forked from pstack by Lauren Tan. MIT, see [LICENSE](LICENSE).

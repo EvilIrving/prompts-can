@@ -11,7 +11,7 @@
   - Node.js（node 在 PATH）
   - 同目录 zhipin-cdp-scraper.mjs
   - browser-tools（puppeteer-core）与已登录的 Chrome :9222
-    见: node browser-tools/browser-start.js --profile
+    见: node ../../skills/browser-tools/browser-start.js --profile
 
 用法:
   python3 zhipin-job-scraper.py --check

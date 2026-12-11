@@ -28,7 +28,7 @@ license: MIT
 
 - 先于业务代码搭建验证 harness（测试套件/执行框架），从变更前的状态捕获 baseline（基线），使校验逻辑呈现为“旧值 vs 新值”。
 - 涉及不可逆的重大架构决策时，运行 **architect** skill（内部调用 **arena**）。若属于实现形态已明确的机械性操作，直接跳过。对已敲定的设计再跑一次 arena 属于过度工程（遵循 **laziness-protocol** principle skill）。
-- 决定哪些环节并行散播。仅在系统接缝处进行并行，并为每个执行单元分配专属的 worktree（工作区）或分支（遵循 **separate-before-serializing-shared-state** principle skill）。避免过度并发。参照 **onacat-mode** skill 的 Subagents 章节，为每个 subagent（子代理）挑选匹配的推理深度以及快速或标准速率。
+- 决定哪些环节并行散播。仅在系统接缝处进行并行，并为每个执行单元分配专属的 worktree（工作区）或分支（遵循 **separate-before-serializing-shared-state** principle skill）。避免过度并发。参照 **onacat-mode** skill 的 Subagents 章节，为每个子代理挑选匹配的推理档位。
 - 完整写下设计好的阶段清单。该清单就是供人类评审的依据。
 
 随后执行设计。将具体步骤作为待办项插入到 Phase C 与 Phase D 之间。在 Phase C 的循环规范下推进每一步，并穿插记录 Phase D 日志：每完成一步即追加一行，严禁拖到最后集中补录。

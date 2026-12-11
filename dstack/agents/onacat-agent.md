@@ -1,6 +1,6 @@
 ---
 name: onacat-agent
-description: "Routing target for `/onacat-mode` and any request for onacat's style. Spawn a fresh `onacat-agent` for each new task, and resume one only in the strict cases that onacat-mode's Subagents section names. Reads the `onacat-mode` skill's `SKILL.md` in full before any work, including its inline Principles index. Substituting `general-purpose` skips that read and drifts."
+description: Delegate subagent for code-writing and helper tasks spawned during a `/onacat-mode` run. Use for delegates, not as the runner for `/onacat-mode` itself. Spawn a fresh `onacat-agent` for each new task, and resume one only in the strict cases that onacat-mode's Subagents section names. Reads the `onacat-mode` skill's `SKILL.md` in full before any work, including its inline Principles index. Substituting a generic subagent skips that read and drifts.
 ---
 # Onacat subagent
 

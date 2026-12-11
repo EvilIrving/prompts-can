@@ -3,7 +3,7 @@
 **由你全权主导诊断分析。直接对运行中的真实进程执行插桩探测，绝不脱离实际凭源码空谈理论。** 最终交付物是附带真实引用的诊断结论，而非修复代码。
 
 1. 借助控制 skill 在匹配的交互界面上捕获实时运行信号：进程死循环空转捕获 CPU profile、内存泄漏捕获堆快照（heap snapshot）、视觉界面抽搐异常捕获 CDP trace 追踪数据。必须是真实的排查产物，拒绝猜想。
-2. 将产物数据提炼为确凿的核心直接证据（smoking gun）：热点路径上的具体函数、泄漏对象指向 GC 根节点的强引用链（retainer chain）、在无外部输入下不断触发的死循环。在 subagent 中解析超大产物数据（遵循 **guard-the-context-window** principle skill），主线程仅保留提炼后的问题结论。参照 Subagents 章节，为具体工作选择匹配的 subagent 推理深度以及快速或标准速率。
+2. 将产物数据提炼为确凿的核心直接证据（smoking gun）：热点路径上的具体函数、泄漏对象指向 GC 根节点的强引用链（retainer chain）、在无外部输入下不断触发的死循环。在 subagent 中解析超大产物数据（遵循 **guard-the-context-window** principle skill），主线程仅保留提炼后的问题结论。参照 Subagents 章节，为每个子代理选择匹配的推理档位。
 3. 采信前必须证实其故障运转机制。通过对运行中进程执行 CDP eval 注入插桩代码，或在不重启进程的前提下热补丁运行代码，以极低成本证实假设。
 4. 将问题发现精准映射回源码行：文件路径、符号名、执行内存分配或任务调度的确切源码行。
 5. 吞吐量检查点保持单行记录：`throughput checkpoint: n/a, read-only forensics`。

@@ -93,13 +93,45 @@
 
 [`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md) 会对生成的 skill 进行审计：针对每项功能并行拉起只读源码分析，随后在真实运行环境里完整驱动功能地图中的每个特性。最终必然收敛到三种明确状态之一：`clean` 表示功能全覆盖且无需改动；`changed` 表示生成一个包含经验证正确的修复 PR，且修改范围严格限制在验证 skill 自身目录下；`blocked` 则明确指明阻断原因。它绝不擅自篡改业务代码。若实时运行捕获到了业务回归缺陷，它会如实上报产品缺陷，绝不通过修改文档测试用例来掩盖问题。
 
+## 用形式化验证 skill 证明一条性质
+
+验证 skill 证明的是你跑过的那些路径。有的 bug 落在没人跑的路径上：两次重试撞在一起、锁在写的中途过期、状态变更乱序到达。测试很少碰到这些情况。代码里这类 bug 后果重时，运行：
+
+```text
+/create-formal-verification-skill
+```
+
+[`/create-formal-verification-skill`](../../skills/create-formal-verification-skill/SKILL.md) 会从代码里定目标：一段代码做出的承诺，破了会伤到用户，而测试又很少碰到会破的那种情况。它选最强的目标，不选最好验证的。也可以直接点一个模块或一个 bug 作为起点：
+
+```text
+/create-formal-verification-skill the job lease and retry logic. a job must never run twice at once.
+```
+
+用什么工具，要看问题长什么样。事件会不会以糟糕的顺序发生，适合对设计的一小块模型跑模型检查器（model checker），这门语言里默认是 TLA+。代码对每一种输入是不是都正确，适合跑在代码上的验证器（verifier）。你的语言上没有可用的验证器时，Agent 会直说，并用生成的输入去测真实代码，而不是手写一个函数的模型。要求在每个规模上都成立的性质，可能需要一份证明。Agent 会告诉你它选了哪个工具、为什么。
+
+它只验证一条性质，并且会在一份故意弄坏的代码上把这条性质跑失败——没见它失败过的检查等于什么都没证明。当前代码已经破了这条性质时，你会拿到反例，用你代码里的说法给出一小段步骤。性质照原样保留，发现的缺陷就是缺陷。不改业务代码，除非你要求。
+
+它会写一个项目内的 skill，告诉下一个 Agent 这次改动有没有碰到被验证的代码、用一条命令怎么跑检查、以及怎么区分真 bug 和建模失误。交付之前，生成器会照着这个 skill 在一处故意违反该性质的临时改动上走一遍，检查必须抓住它。交接时说明验证了什么、用的哪个工具、边界（bounds）在哪、检查发现了什么、以及哪些没覆盖。通过只覆盖那份模型或那个边界，不是整个系统。
+
+这个 skill 还会记下每项检查覆盖哪段代码，以及这项检查最后一次与代码对得上的那个 commit。绕开这个 skill 的合并和重构，会让检查继续对着已经不存在的代码描述报通过。碰到这种情况就跑 [`/maintain-formal-verification-skill`](../../skills/maintain-formal-verification-skill/SKILL.md)。它会按现在的代码更新验证、重新跑一遍、证明更新后的每项检查仍然能失败，并告诉你每处失败是验证本身漂移了，还是代码里有 bug。
+
+## 用状态图把行为画出来
+
+用模型的语言给出的反例能说服你。负责这块行为的产品经理或设计师得用他们的话看懂。运行：
+
+```text
+/statechart what the user sees when they edit a note offline
+```
+
+[`/statechart`](../../skills/statechart/SKILL.md) 用 Mermaid 画一张用户看到什么的状态图，从 TLA+ 模型生成，图与被检查的模型不会走岔。读者那侧的规矩（“离线的时候你永远看不到 Synced”）变成不变式（invariant）。图上标出每个违反规矩的状态，报告用读者的说法给出到达它的最短路径。交付之前，Agent 会在真实代码里把每条 bug 路径复现一遍，避免把建模失误当成 bug 交到读者手上。
+
 ## 发起 PR
 
 ```text
 /onacat-mode open the pr. small ordered commits, evidence in the description.
 ```
 
-[Opening a PR playbook](../../skills/onacat-mode/playbooks/opening-a-pr.md) 会在 worktree 中工作，将改动 rebase 整理成精炼有序的原子 commit，精简 diff，润色 PR 描述，并返回 PR 链接。拆分成 5 个小而聚焦的 PR 远比堆砌成一个庞大 PR 容易评审，基于分支堆栈逐级推进远胜于维护一个不断膨胀的分支。
+[Opening a PR playbook](../../skills/onacat-mode/playbooks/opening-a-pr.md) 会在 worktree 中工作，将改动 rebase 成一小组可合入的 commit，精简 diff，把一分钟速览写成 PR 正文，直接开成 ready 状态。基于分支堆栈逐级推进，好过维护一个不断膨胀的分支。
 
 ## 用 Babysit 护航 PR 直至就绪
 
@@ -109,7 +141,7 @@ PR 一旦开启，各种阻断因素便接踵而至：检查项报错、评审�
 /onacat-mode babysit this pr. get it green.
 ```
 
-Babysit 会借助内置的 GitHub 监听器盯住 PR，并严格按序化解阻碍：先解决代码冲突，再处理评审讨论，最后修复 CI 构建问题。所有已知改动会合并为一次集中 push，避免每修一个细节就重启一次昂贵的完整校验流水线。对待评审评论保持审慎怀疑，因为人工建议和机器人 Bot 经常将真正的问题与无关噪音混为一谈。确属问题的建议予以修复并闭环；对于不合理的质疑，则在讨论区中提供反证并予以驳回。若只想了解当前状态，精简提问即可，Babysit 会直接解答而不会盲目启动长时间监听循环：
+Babysit 会盯住 PR，在 GitHub 上用内置的监听器，环境里有 Origin CLI 时也可以用，并严格按序化解阻碍：先解决代码冲突，再处理评审讨论，最后修复 CI 构建问题。它从不 rebase，也不 force-push；碰到冲突或基线过期，它会连同该 rebase 的分支一起交回给你。对待评审评论保持审慎怀疑，因为人工建议和机器人 Bot 经常将真正的问题与无关噪音混为一谈。确属问题的建议予以修复并闭环；对于不合理的质疑，则在讨论区中提供反证并予以驳回。若只想了解当前状态，精简提问即可，Babysit 会直接解答而不会盲目启动长时间监听循环：
 
 ```text
 /onacat-mode check on pr 123. anything outstanding?

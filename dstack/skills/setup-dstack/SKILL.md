@@ -1,6 +1,7 @@
 ---
 name: setup-dstack
 description: Configure which models dstack uses per role and at what reasoning budget. Detects your available models and writes an always-applied rule that overrides the skill defaults. Use for /setup-dstack, "configure dstack models", "dstack budget", or changing dstack's model choices.
+license: MIT
 ---
 
 # Setup dstack

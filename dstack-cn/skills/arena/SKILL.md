@@ -14,6 +14,7 @@ license: MIT
 
 1. 明确各候选方案要产出的具体产物。
 2. 制定评估细则，提炼 3 到 6 条针对*当前*任务的可量化评审指标。这是 Phase D 用于挑选基准的工具；候选方案本身只接收任务目标。
+3. 从模型配置的 `arena runners` 那一行选跑者（`~/.agents/dstack-models.md`；各家路径见 **setup-dstack** skill）。这一行是个列表，一个条目一个跑者。没有配置，或者某个条目是 `inherit-parent` / `auto`，这一席就跑会话模型：harness 需要模型参数时，不传或传 `'inherit'`。harness 不认某个条目，就砍掉这一席，至少留两个跑者，并说明。arena 覆盖多个设计方向时多开几个跑者；活是拼生成量而不是拼判断时，同一个模型用 N 次。按 **onacat-mode** skill 的 Subagents 章节给每个子代理定推理档位。
 4. 依据 **separate-before-serializing-shared-state** principle（原则）skill，为每个候选方案分配独立输出路径（条件允许时使用 git worktree（工作区），否则使用 `/tmp/arena-<slug>/candidate-<n>/`）。
 
 ## Phase B: 并行散播（Fan out）
@@ -23,6 +24,8 @@ license: MIT
 若某个候选方案没有产出，按 N-1 个方案继续推进，并记录掉队情况。
 
 ## Phase C: 交叉评审（Cross-judge）
+
+等 Phase B 的候选方案全部完成，从模型配置的 `arena cross-judge pool` 那一行派一名只读裁判。裁判要来自跟父会话不同的模型家族；条目是 `inherit-parent` / `auto` 就跑会话模型，你要是说不清父会话跑的是哪个模型，就说明跨厂牌检查没做。你按 Phase D 读方案的同时，裁判按路径标签给每个候选方案逐条打分，并推荐一个基准。
 
 ## Phase D: 选定基准（Pick a base）
 

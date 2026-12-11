@@ -5,7 +5,7 @@
 一份裁决结论仅覆盖单一补丁，跑绿的 CI 仅覆盖单一 head。步骤 4 仅在就绪时完整执行一次 swarm 验证，仅在发生重大结构性变动时才再次触发。`playbooks/shipping.md` 中的 patch-id 规则可继承验证链路的结果，每个新的 head 均需跑通各自独立的 CI。
 
 1. **操作员指定的 gate 优先**。自主授权仅覆盖任务队列内的条目，操作员声明由其亲自接管的条目以及队列外的 PR 均停在“就绪合并（merge-ready）”状态。要求输出方案规划的指令不构成执行授权。
-2. **每个 PR 启动专属负责人，并将工作状态记录在继任者可见的位置**。代码托管工具采用 GitHub CLI（`gh`）。每个负责人为一个 subagent，负责构建代码、依照 `playbooks/opening-a-pr.md` 发起 PR、在真实产物上验证改动、依照 `playbooks/babysit.md` 跟进 CI 直至跑绿，并在步骤 4 和 5 确认放行后执行合并。
+2. **每个 PR 启动专属负责人，并将工作状态记录在继任者可见的位置**。整场运行只定一次代码托管工具。默认是 GitHub CLI（`gh`）。`command -v origin` 跑得通，且 Origin 能解析到这个仓库，就用 `origin pr` 做所有 PR 操作。否则留在 `gh` 上，把这次回退记下来。绝不要求装 Graphite（`gt`）。每个负责人是一个子代理，负责构建、按 `playbooks/opening-a-pr.md` 发起 PR、在真实产物上验证改动、按 `playbooks/babysit.md` 跟到绿，并在步骤 4 和 5 放行后合并。该 playbook 要求上报 rebase 的地方，负责人自己 rebase 自己的分支，用 `git push --force-with-lease` 推上去。
 
    尽早发起 PR，使 CI 和自动化 bot 与开发工作并行运行。唯有在通过清理套话工具（若环境支持 `deslop` skill；它不属于 dstack 内置部分）以及 `/no-comments` 审查后，代码才算就绪，以便全量 swarm 针对最终定稿代码开展验证。随后 rebase 到最新主干分支，并在自主验证前上报 code-ready 状态的 head，使验证基于最终合入的基线展开。上报后续的每个 head，并在自主验证、CI 与 babysit 均完成后标记为 merge-ready。后续修复轮次坚守该基线，除非主干产生冲突、破坏 CI，或合入了针对相同文件的并发变动，因为每次 rebase 都会重启 CI。在 code-ready 推送前以及后续需要验证器的推送前，针对本次改动涉及的路径，在已 commit 的 head 上执行仓库自身的本地检查。
 

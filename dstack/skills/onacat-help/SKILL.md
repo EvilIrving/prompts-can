@@ -10,7 +10,7 @@ Answer the user's question about dstack, hand them a prompt they can send, and l
 
 A message that asks for work, such as "use dstack to fix this bug", is not a help question. Read [`onacat-mode`](../onacat-mode/SKILL.md), do the work under it, and mention once how to keep the mode on.
 
-This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. The links here point into the installed plugin, which the user may not be able to open, so give the user the file's public copy: `https://github.com/cursor/plugins/blob/main/dstack/` followed by its path.
+This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. The links here point into the installed plugin, which the user may not be able to open, so give the user the file's public copy: `https://github.com/EvilIrving/prompts-can/blob/main/dstack/` followed by its path.
 
 ## Find out what they need
 
@@ -25,10 +25,12 @@ Infer the need from the message and the conversation. A named situation, such as
 Check the state that changes the answer, and mention it only when it does:
 
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/create-verification-skill` when the question is about proving a change works.
+- No formal verification skill in the project means no property is checked past what tests reach. Mention `/create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/maintain-formal-verification-skill` if the question touches that code.
 
 ## Get set up
 
-dstack is a plain Agent Skills pack. There is nothing to configure: no models, no roles, no plugin manifest. Copy or symlink the `skills/` directory where your harness looks for skills and it loads.
+1. Copy or symlink the `skills/` directory where your harness looks for skills. The table below has the paths and [`references/harnesses.md`](../onacat-mode/references/harnesses.md) has the commands. dstack is a plain Agent Skills pack, so there is no plugin manifest.
+2. Run [`/setup-dstack`](../setup-dstack/SKILL.md). It asks for a reasoning budget and sets one model per role in your harness's model settings file: `~/.agents/dstack-models.md`, or the harness's own path, which the skill lists. `inherit-parent` and `auto` mean the role runs on the session model, and that's the default. The settings apply to new sessions. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 
 | Harness | Skills directory |
 |---|---|
@@ -61,12 +63,13 @@ The default answer is `/onacat-mode`, which runs most of the others when its ste
 | Do any non-trivial task with rigor | [`/onacat-mode`](../onacat-mode/SKILL.md) |
 | Check that the agent understood their goal and the problem before it starts | [`/in-your-own-words`](../in-your-own-words/SKILL.md) |
 | Get a prompt rewritten deeper, not bigger, before sending it: what a top professional would add, their raw material and methods, and an outside check. It returns the prompt and doesn't do the task | [`/sharpen`](../sharpen/SKILL.md) |
+| Learn the expert words for what they're building, including words borrowed from neighboring fields, with every cited source checked, and get their description rewritten with them | [`/reframe`](../reframe/SKILL.md) |
 | Know how code works now, or where new code should live | [`/how`](../how/SKILL.md) |
 | Know why code is shaped this way, or where a number came from | [`/why`](../why/SKILL.md) |
 | Understand a change or subsystem, explained plainly | [`/teach`](../teach/SKILL.md) |
 | Catch up on their own recent work on a topic | [`/recall`](../recall/SKILL.md) |
 | Catch up on what changed in this chat since their last message, in plain words and small visuals, with every item waiting on them listed and decidable from the reply alone | [`/ketchup`](../ketchup/SKILL.md) |
-
+| Catch up like `/ketchup`, in a short subtitled video of slides, with the waiting calls as text under it | [`/ketchup-video`](../ketchup-video/SKILL.md) |
 | Know what a small diff could break outside itself | [`/blast-radius`](../blast-radius/SKILL.md) |
 | Settle types and module shape before code that crosses a function boundary | [`/architect`](../architect/SKILL.md) |
 | Get several attempts at one brief, merged into the best one | [`/arena`](../arena/SKILL.md) |
@@ -77,10 +80,14 @@ The default answer is `/onacat-mode`, which runs most of the others when its ste
 | Strip comments before review, using a reviewer that didn't write them | [`/no-comments`](../no-comments/SKILL.md) |
 | Clean AI tells out of prose | [`/unslop`](../unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/technical-writing`](../technical-writing/SKILL.md) |
+| Add to a doc or codebase so the new text reads as one piece with what was there | [`/seamless-blend`](../seamless-blend/SKILL.md) |
+| Cut finished content out of a doc or codebase without leaving a seam | [`/seamless-clean`](../seamless-clean/SKILL.md) |
 | Hear the last reply again in plain words | [`/bro`](../bro/SKILL.md) |
 | Give agents a scripted way to drive the app and prove behavior | [`/create-verification-skill`](../create-verification-skill/SKILL.md) |
 | Bring a verification skill and its feature map back in line with the app | [`/maintain-verification-skill`](../maintain-verification-skill/SKILL.md) |
-
+| Formally verify a race, invariant, or other property that tests rarely reach | [`/create-formal-verification-skill`](../create-formal-verification-skill/SKILL.md) |
+| Bring a formal verification back in line after the code it covers changed, and learn whether a failure is drift or a bug | [`/maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md) |
+| Show a PM or designer what the user sees as a chart checked by a TLA+ model, with the shortest path to each state that breaks a rule | [`/statechart`](../statechart/SKILL.md) |
 | Vet a performance number before reporting or acting on it | [`/benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/figure-it-out`](../figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`/show-me-your-work`](../show-me-your-work/SKILL.md) |
@@ -98,16 +105,15 @@ Close calls:
 
 - `/how` explains what the code does. `/why` explains the reasons. `/teach` runs one or both and explains the result plainly.
 - `/arena` gives every worker the same brief and merges the best parts. `/swarm` splits work into slices or a race and returns one report.
-- `/architect` implements right after it settles the design. Add "with checkpoint" to review the design before it writes code.
 - `/interrogate` reviews the diff. `/blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `/recall` rebuilds context across recent chats. `/ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
-- `/figure-it-out` designs one rigorous run. The Orchestrate playbook runs a program that spans days and many PRs. The Autonomous run playbook drives one task to a finish condition.
+- `/figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 
 Not in dstack:
 
 - `/deslop` is a separate skill. dstack does not ship it.
 - `/loop` and `/create-skill` are built-ins in some harnesses; dstack does not ship them. A long run here is a scheduler entry plus a wait, per [`../onacat-mode/references/local-execution.md`](../onacat-mode/references/local-execution.md).
-- dstack has no `/orchestrate` skill. Orchestrate is an `/onacat-mode` playbook. If the slash menu shows `/orchestrate`, another pack provides it.
+- dstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another package provides it.
 
 ## Playbooks and principles
 
@@ -120,7 +126,7 @@ Playbooks are step lists inside `/onacat-mode`, not skills, so they have no slas
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 
-Without `/onacat-mode`, a phrase such as "babysit this pr" can start a harness's own skill for the same job instead. The Playbooks section of [`onacat-mode`](../onacat-mode/SKILL.md) lists every playbook and when it applies. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR.
+Without `/onacat-mode`, a phrase such as "babysit this pr" can start a harness's own skill for the same job instead. The Playbooks section of [`onacat-mode`](../onacat-mode/SKILL.md) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR.
 
 dstack has no planning skill. A harness's plan mode works alongside it. For work that spans phases or stacked PRs, asking `/onacat-mode` for a plan runs the [Multi-phase plan playbook](../onacat-mode/playbooks/multi-phase-plan.md), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/architect` settles it in code first.
 

@@ -10,12 +10,12 @@
  *
  * 依赖:
  *   - Node.js
- *   - puppeteer-core（优先 ./browser-tools/node_modules，其次全局 skill 路径）
- *     在 browser-tools 目录: npm install
+ *   - puppeteer-core（仓库 skills/browser-tools/node_modules 或全局 skill 路径）
+ *     在 ../../skills/browser-tools 目录: npm install
  *   - Chrome 以远程调试已启动并登录 BOSS
  *
  * 前置:
- *   node browser-tools/browser-start.js --profile
+ *   node ../../skills/browser-tools/browser-start.js --profile
  *   在弹出的 Chrome 里登录 zhipin.com
  *
  * 用法:
@@ -26,7 +26,7 @@
  *   # 或: python3 zhipin-job-scraper.py ...（转发到本脚本）
  *
  * 故障:
- *   · 找不到 puppeteer-core → cd browser-tools && npm install
+ *   · 找不到 puppeteer-core → cd ../../skills/browser-tools && npm install
  *   · 连不上 :9222 → 先 browser-start.js；检查端口占用
  *   · 未登录 / code 35/36/37 → 在调试 Chrome 中重新登录；过验证码
  *   · 验证码暂停 → 浏览器里手动完成后回车继续
@@ -43,7 +43,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function loadPuppeteer() {
 	const candidates = [
-		path.join(__dirname, "browser-tools", "node_modules", "puppeteer-core"),
+		path.join(__dirname, "..", "..", "skills", "browser-tools", "node_modules", "puppeteer-core"),
+		path.join(process.env.HOME || "", ".agents/skills/browser-tools/node_modules/puppeteer-core"),
 		path.join(process.env.HOME || "", ".claude/skills/browser-tools/node_modules/puppeteer-core"),
 		"puppeteer-core",
 	];
@@ -55,7 +56,7 @@ function loadPuppeteer() {
 			/* next */
 		}
 	}
-	throw new Error("找不到 puppeteer-core。请在 browser-tools 目录执行 npm install。");
+	throw new Error("找不到 puppeteer-core。请在 skills/browser-tools 目录执行 npm install。");
 }
 
 const puppeteer = loadPuppeteer();
@@ -184,7 +185,7 @@ async function connectBrowser() {
 	} catch (error) {
 		console.error(`无法连接 Chrome CDP: ${BROWSER_URL}`);
 		console.error(error.message);
-		console.error("请先运行: browser-tools/browser-start.js --profile");
+		console.error("请先运行: node ../../skills/browser-tools/browser-start.js --profile");
 		process.exit(1);
 	}
 }

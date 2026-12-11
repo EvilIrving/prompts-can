@@ -63,7 +63,7 @@ subagent({ agent: "worker", task: "…", cwd, async: false, gate: "npm test" })
 
 每个工作流都会在 `~/.pi/agent/missions/projects/<project-hash>/` 下自动创建任务记录，包含运行 ID、状态、产物文件路径及凭据。工作流支持通过 `state.get` 与 `state.set` 持久化存储数据（每个任务状态文件上限为 256 KiB）。子单元的输出产物与交接数据保存在当前会话的 `subagent-artifacts/` 目录下。
 
-`bun scripts/orch/orch.ts` 可在当前环境正常运行（bun 1.3.14），继续作为 orchestrate 宏大工程的全局状态存储中枢。
+跨天运行的工程存在上面说的任务记录里，不再单独维护一个 orchestrate 脚本。
 
 ## 开销与存活判定（Cost and liveness）
 

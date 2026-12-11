@@ -1,6 +1,6 @@
 ---
 name: browser-tools
-version: 1.3.3
+version: 1.3.4
 description: 网页读取工具。当搜索、网页读取、fetch 或公开接口只能拿到摘要、空壳或残缺内容，或者页面必须经过 JavaScript 渲染、登录、验证、展开或翻页后才能读取时，打开用户可见的本机 Chrome，并通过 CDP 从同一页面继续获取真实渲染内容。默认返回可读正文（markdown/纯文本）并带 untrusted 边界，禁止把整页 DOM/HTML 灌进上下文。登录、短信验证码和人机验证由用户在浏览器中完成；普通方式已经足够时不启用，不绕过付费墙。
 ---
 
@@ -144,6 +144,23 @@ node ./browser-tabs.js close-all --json
 ```
 
 关闭命令成功后再给出最终调研结论。关闭失败不影响已获取内容，但要在最终答复中简要说明。
+
+### 杀进程红线（必守）
+
+1. 启动调试 Chrome 一律走本 Skill 的入口（`node ./browser.js start` / `browser-start.js`）；确需手拼命令行时，只能用独立的 `--user-data-dir` 临时目录和明确指定的调试端口，并在启动时记下端口号。
+2. 收尾关闭整个调试 Chrome 进程时，只按精确端口或 PID 匹配，例如：
+
+```shell
+pkill -f "remote-debugging-port=<本次端口>"
+# 或：lsof -ti tcp:<端口> | xargs kill
+```
+
+3. **严禁** `pkill -f "Google Chrome"`、`pkill chrome` 及一切按进程名全量匹配的杀法：它会连用户自己正开着的浏览器（含全部标签页）一起杀掉，重开还可能被遗留的 `SingletonLock` 挡住。2026-11-30 实际发生过这样的事故。
+4. 杀完核对：`pgrep -f "Google Chrome.app"` 剩下的应只有用户自己的实例；误杀时立即承认，并清掉陈旧锁再拉起：
+
+```shell
+rm "$HOME/Library/Application Support/Google/Chrome/SingletonLock"
+```
 
 ## 执行人工接力
 

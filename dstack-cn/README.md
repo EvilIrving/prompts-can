@@ -2,11 +2,11 @@
 
 面向编码 agent 的严谨工程 skill 库。欲求其快，先求其深：dstack 助你少写代码，多出精品。
 
-dstack 是 Lauren Tan 所作 [pstack](https://github.com/cursor/plugins/tree/main/pstack) 的跨 harness 分支。它完整保留了核心内容、playbook、principle 以及审查标准，剥离了特定 harness 的专用打包格式与模型角色绑定配置。每个 skill 均遵循 [Agent Skills 规范](https://agentskills.io/specification)，因此同一份目录可直接无缝加载到 pi、Claude Code、Grok、Codex 和 Cursor 中。
+dstack 是 Lauren Tan 所作 [pstack](https://github.com/cursor/plugins/tree/main/pstack) 的跨 harness 分支。它完整保留了核心内容、playbook、principle 以及审查标准，剥离了特定 harness 的专用打包格式。模型配置留着，只是收进一个可移植的文件，不再按 harness 各配一套规则。每个 skill 均遵循 [Agent Skills 规范](https://agentskills.io/specification)，因此同一份目录可直接加载到 pi、Claude Code、Grok、Codex 和 Cursor 中。
 
 ## 核心构成
 
-共包含 53 个 skill、23 个 playbook 和 25 项 principle，全部以纯 `SKILL.md` 文件呈现。
+共包含 61 个 skill、22 个 playbook 和 25 项 principle，全部以纯 `SKILL.md` 文件呈现。
 
 - **Playbook**（行动手册）：内置于 `onacat-mode` 中的分步清单，涵盖排查、bug 修复、性能调优、新特性研发、重构、原型验证、视觉对齐、评测、看护、发布交付、过夜自动执行等场景，沉淀了系统化的工作方法。
 - **Principle**（准则）：单条规则形式的 skill，涵盖偷懒协议、领域建模、类型系统纪律、实证有效性、测试行为而非实现细节等。`onacat-mode` 会按需引用它们，你也可以单独调用。
@@ -16,12 +16,12 @@ dstack 是 Lauren Tan 所作 [pstack](https://github.com/cursor/plugins/tree/mai
 
 ## 相比 pstack 的调整
 
-- **命名变更**：由 `pstack` 更名为 `dstack`，角色前缀由 `poteto-` 统一调整为 `onacat-`（如 `onacat-mode`、`onacat-help`、`onacat-agent`）。
+- **包名变更**：由 `pstack` 更名为 `dstack`。角色名 `onacat-mode`、`onacat-help`、`onacat-agent` 原样沿用，没有改动。
 - **精简打包**：移除了 Grok Bot 与 Cursor 专有打包配置（包括插件清单文件、插件市场条目、`make-bot-ui` 及 Slack 自动化组件）。
-- **移除模型专属配置**：删除了 `setup-*` 类 skill、按角色的模型规则及模型 slug。subagent 默认继承当前会话的模型。
+- **重写模型配置**：dstack 只保留一个配置文件 [`dstack-models.md`](dstack-models.md)，由 [`setup-dstack`](skills/setup-dstack/SKILL.md) 写出，每个角色一行，另加一个推理预算。没有硬编码的模型 slug：文件里没写的角色，或者写成 `inherit-parent`、`auto` 的角色，都跑在会话模型上。
 - **解耦 harness 引用**：所有委派说明均改为“使用宿主 harness 提供的 subagent 机制”，各 harness 的具体调用格式见 [`skills/onacat-mode/references/harnesses.md`](skills/onacat-mode/references/harnesses.md)。
 - **规范 frontmatter**：统一缩减为规范的便携字段：`name`、`description` 和 `license`。
-- **精简适配层**：移除了 Cursor 专属路由字段（如 `paths`、`icon`、`color` 以及隐藏 skill 的 `disable-model-invocation`）、Claude Code 适配文档及生成的 harness 目录树。所有 harness 差异统一整合进单一参考文件，避免为每个环境维护一套适配器。
+- **精简适配层**：移除了 Cursor 专属路由字段（如 `paths`、`icon`、`color`）、Claude Code 适配文档及生成的 harness 目录树。所有 harness 差异统一整合进单一参考文件，不再为每个环境维护一套适配器。
 
 ## 安装指南
 
@@ -33,7 +33,9 @@ dstack 是 Lauren Tan 所作 [pstack](https://github.com/cursor/plugins/tree/mai
 | Claude Code | `~/.claude/skills/` |
 | Grok | `~/.grok/skills/` |
 | Codex | `~/.codex/skills/` |
-| Cursor | `~/.cursor/skills/` |
+| Cursor | `~/.cursor/skills/` 或 `.cursor/skills/` |
+
+每个 harness 的 skills 目录（Cursor 也在内）和它的项目级路径见 [harnesses.md](skills/onacat-mode/references/harnesses.md)。
 
 整体打包引入，保持完整指南与 agent 定义可用：
 
@@ -76,14 +78,14 @@ cp agents/*.md ~/.pi/agent/agents/
 ## 目录布局
 
 ```text
-skills/onacat-mode/       路由器：playbooks/、references/、scripts/
-skills/onacat-help/       问题咨询路由
-skills/<name>/SKILL.md    各项独立动作动词 skill
-skills/principle-*/       25 项工程准则 principle
-agents/                   onacat-agent、comment-sicko，供 subagent 扩展使用
-docs/guide/               完整操作指南
+skills/onacat-mode/       the router: playbooks/, references/, scripts/
+skills/onacat-help/       the question router
+skills/<name>/SKILL.md    the standing verbs
+skills/principle-*/       the twenty-five principles
+agents/                   onacat-agent, comment-sicko, for the subagent extension
+docs/guide/               the guide
 ```
 
 ## 致谢与许可证
 
-本项目基于 [Lauren Tan](https://github.com/poteto) 开源的 pstack 派生。采用 MIT 许可证，详见 [LICENSE](LICENSE)。
+本项目由 Lauren Tan 的 pstack 派生。采用 MIT 许可证，详见 [LICENSE](LICENSE)。

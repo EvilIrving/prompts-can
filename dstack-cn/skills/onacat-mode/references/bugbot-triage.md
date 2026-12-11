@@ -1,120 +1,120 @@
 # Bugbot 意见分类排查（Bugbot triage）
 
-当 Babysit playbook（`../playbooks/babysit.md`）处理 Bugbot 或自动化代码审查意见时，参考本规范。核心目标并非默认盲目忽略 Bugbot，而是杜绝把每一条评论都当成必须修改代码的硬性指令。
+Babysit playbook（`../playbooks/babysit.md`）处理 Bugbot 或自动化代码审查意见时，参考本文。目标不是默认忽略 Bugbot，而是不再把每条意见都当成必须改代码。
 
 ## 决策准则
 
-在采取行动前，对每个 Bugbot 讨论串进行分类：
+动手之前先给每个 Bugbot 讨论串分类：
 
-- `fix`（修复）：意见指出了合理的正确性、安全性、隐私保护、数据丢失、鉴权认证、计费、数据迁移、幂等性、并发竞态或上线行为缺陷。在归属的最底层 PR 中修复它，随后附带 commit SHA 回复并解决该讨论串。
-- `dismiss`（驳回）：意见契合已记录的低风险高噪声模式，且现有代码/上下文证明该顾虑无需修改代码。回复简要理由并解决该讨论串。
-- `ask`（请示）：意见属于全新出现、高危严重级、涉及安全/隐私/数据，或存在明显歧义。向用户请示，严禁盲目猜想。
+- `fix`（修）：意见指出的是真实可能发生的正确性、安全、隐私、数据丢失、鉴权、计费、迁移、幂等、竞态或者已上线行为的问题。在拥有该代码的最底层 PR 里修掉，然后带上 commit SHA 回复并解决讨论串。
+- `dismiss`（驳回）：意见命中了已经记录过的低风险噪音模式，现有代码和上下文能证明这个顾虑不需要改代码。给一句简短理由回复并解决讨论串。
+- `ask`（问）：意见是新的、高严重级的、牵扯安全、隐私、数据的，或者本身就含糊。去问用户，不要猜。
 
-存疑时，一律请示用户。略过一条高噪声的代码质量意见代价极小；而漏掉真实的数据损坏或安全缺陷则代价惨重。
+拿不准就问。放过一条噪音式的代码质量意见很便宜，放过一个真的数据或安全缺陷不是。
 
 ## 经验模式记录格式
 
-后续沉淀新模式时遵循此结构：
+后续加模式按这个形状写：
 
 ```markdown
-### <模式简短名称>
+### <short pattern name>
 
 - Confidence: candidate | recurring | strong
-- Skip when: <必须满足的前提条件>
-- Do not skip when: <风险边界约束>
-- Example signal: <用于识别该模式的特征短语或代码上下文>
-- Source: <PR/评论链接或简要历史记录>
+- Skip when: <conditions that must be true>
+- Do not skip when: <risk boundaries>
+- Example signal: <phrases or code context that identify the pattern>
+- Source: <PR/comment URL or short historical note>
 ```
 
-有一两个案例时标为 `candidate`。经过多次真实驳回验证后提升为 `recurring`。唯有当模式非常狭窄、反复核实确凿且毫无风险时，才定为 `strong`。
+只有一两个例子的，标 `candidate`。真驳回够多次的，标 `recurring`。只有在模式很窄、反复核实过、风险又低的时候才标 `strong`。
 
-## 常见可略过的候选模式
+## 常见可驳回的候选模式
 
-### 预期内的 UI 或设计系统视觉变动
-
-- Confidence: candidate
-- Skip when: PR 描述、截图、设计评审或周边代码已明确指出该视觉调整，而 Bugbot 评论仅仅是在复述共享视觉默认值发生了变动。
-- Do not skip when: 意见指向了 PR 本意并未打算修改的无障碍访问（accessibility）、焦点可见性、键盘导航、色彩对比度或组件 API 契约。
-- Example signal: 针对焦点外边框、按钮尺寸、间距或共享组件视觉默认值的评论，且分支作者回复了“intentional（刻意为之）”或“intended”。
-
-### 上层 PR 中 Bugbot 看不到的代码使用
+### 有意为之的 UI 或设计系统视觉改动
 
 - Confidence: candidate
-- Skip when: Bugbot 将某个导出符号、组件、辅助函数或文件标记为未使用，但当前代码平台的 PR 列表与 diff、上层堆叠 diff 或 PR 说明清晰显示它正被堆叠链中的后续 PR 所消费。
-- Do not skip when: 当前 PR 不属于堆叠链、该符号为公共外部 API，或无法核实上层 PR 的真实使用情况。
-- Example signal: “Exported component is never used（导出的组件从未被使用）”，且人工回复类似“used udstack（在上层堆叠中使用）”。
+- Skip when: PR 描述、截图、设计评审或者周边代码已经把这个视觉改动讲明了，而 Bugbot 的意见只是在复述共享的视觉默认值变了。
+- Do not skip when: 意见指向无障碍、焦点可见性、键盘导航、色彩对比度，或者 PR 本来没打算改的组件 API 契约。
+- Example signal: 关于焦点外框、按钮尺寸、间距或者共享组件视觉默认值的意见，而负责人回复了 intentional、intended 这类话。
 
-### 并行实现期间的临时代码重复
-
-- Confidence: candidate
-- Skip when: PR 刻意保留了少量重复代码，以便让新路径与即将被删除、替换或正在验证的旧路径并行存在。
-- Do not skip when: 重复的代码涉及安全性、计费、数据访问、API 外部行为，或维护长期共享抽象明显能够降低系统风险。
-- Example signal: “Significant duplication（存在明显重复）”或“duplicated validation logic（重复的校验逻辑）”，且分支作者说明旧路径即将被彻底删除，或重复逻辑是有意就地保留。
-
-### 现有框架或组件不变式已覆盖该告警
+### 上层堆叠或堆叠内的用法，Bugbot 看不到
 
 - Confidence: candidate
-- Skip when: 当前 diff 或周边代码中可见的共享组件、框架契约、类型不变式或单一真实源，已经在机制上保证了该顾虑不会发生。
-- Do not skip when: 该不变式只是假设而未在运行时做强制校验、依赖执行时序，或跨越了异步/状态边界导致数据可能不一致。
-- Example signal: 针对内部浮层缺少 max-height 的告警，而共享的外层浮层容器本身已强制约束了视口边界；或针对可空值的告警，而本地检查过的值与传递的值源自同一份数据。
+- Skip when: Bugbot 把某个导出、组件、辅助函数或者文件标成没被使用，而当前代码平台的 PR 列表与 diff、上层堆叠的 diff 或者 PR 上下文显示，堆叠里后面的 PR 正在用它。
+- Do not skip when: 当前 PR 不属于任何堆叠，这个符号是公开 API，或者这套上层堆叠的用法根本核实不了。
+- Example signal: “Exported component is never used”，人回复一句“上层堆叠在用”。
 
-### 作者已明确声明的后续跟进或暂缓清理
+### 并行实现期间的临时重复
 
 - Confidence: candidate
-- Skip when: PR 作者已明确指出该问题属于已知跟进项、当前 PR 并未使行为恶化，且评论不涉及高危核心区域。
-- Do not skip when: agent 在缺乏作者明确指示下擅自行动、问题属于中高危产品行为缺陷，或暂缓推迟会导致将全新功能回退合入主干。
-- Example signal: “I'll worry about that later（我稍后处理）”或“we'll delete this eventually（我们最终会删掉这个）”。
+- Skip when: PR 有意重复了一小段代码，好让新路径跟一条正在删除、替换或者正在验证的旧路径并行跑一阵。
+- Do not skip when: 重复的那段代码牵扯安全、计费、数据访问、API 行为，或者做一个长期共享的抽象明显能降低风险。
+- Example signal: “Significant duplication”或者“duplicated validation logic”，而负责人解释了旧路径要删，或者这份重复就是故意留在本地的。
 
-### 自身撤回或明确为误报的规范类评论
+### 现有框架或组件的不变式已经覆盖了这条告警
+
+- Confidence: candidate
+- Skip when: 这个顾虑已经被当前 diff 或周边代码里能看到的共享组件、框架契约、类型不变式或者单一事实来源保证了。
+- Do not skip when: 那个不变式只是假设、并没有强制，或者依赖时序，或者跨了异步和状态边界、值可能对不上。
+- Example signal: 说内层浮层缺 max-height，而共享的外层浮层容器本身已经约束了视口边界；或者说某个值可能为空，而本地检查过的值和传出去的值来自同一份数据。
+
+### 负责人已声明的后续跟进或延后清理
+
+- Confidence: candidate
+- Skip when: PR 负责人明说了这事属于已知的后续项，当前 PR 也没让行为变坏，而且意见不涉及高风险区域。
+- Do not skip when: agent 在没拿到负责人说法的情况下自行判断，问题属于中高危的产品行为，或者延后意味着把一个新的回退合进去。
+- Example signal: “I'll worry about that later”或者“we'll delete this eventually”。
+
+### 自己撤回或者明确是误报的规则类意见
 
 - Confidence: recurring
-- Skip when: 评论正文或 Bugbot 后续回复中明确表示该发现已撤回、已符合规范或属于误报，且 agent 能在本地核实相关规则。
-- Do not skip when: 唯一依据仅是某人在高危问题上毫无解释地口头声称“false positive（误报）”。
-- Example signal: 文件命名规范类告警，但其正文已明确说明该文件已完全合规。
+- Skip when: 意见正文或者 Bugbot 后来的回复明说这条已经撤回、本来就合规、是误报，而且 agent 能在本地核实相关规则。
+- Do not skip when: 唯一的依据只是有人在高危问题上丢一句“false positive”，没有解释。
+- Example signal: 一条文件命名规则的意见，正文里却写着这个文件本来就合规。
 
-## 默认必须请示用户的类别
+## 默认要问的类别
 
-即便过往 PR 曾驳回过类似内容，下列类别坚决禁止自动跳过：
+下面这几类不要自动驳回，哪怕之前的 PR 驳回过类似的东西：
 
-- 涉及安全性、隐私、鉴权认证、计费、数据留存、模型训练数据以及权限边界的问题发现。
-- 高危严重级别的问题。
-- 涉及数据迁移、存储结构变更、幂等性、并发竞态以及跨系统行为的问题。
-- 建议的修复方案小巧且能在不改变产品意图的前提下显著降低风险的评论。
+- 安全、隐私、鉴权、计费、数据留存、训练数据以及权限边界方面的发现。
+- 高严重级的发现。
+- 迁移、schema、幂等、并发以及跨系统行为方面的发现。
+- 建议的修法很小、明显能降低风险又不改产品意图的意见。
 
-历史数据表明人类有时会主观驳回安全/数据流类告警。将此类操作视为分支作者的主观特例，绝不当作团队通用跳过规则。
+历史数据显示，人有时候会把安全、数据流向类的意见驳掉。把这当成负责人的判断，不要当成团队的通用驳回规则。
 
-## 近期跟进托管沉淀的候选经验
+## 近期跟进托管攒下的候选经验
 
-在跟进托管过程中或结束后，当发现对团队有价值但尚未完全成熟的模式时，追加记录在此处。在多个 PR 印证该规律后，再将其提升至上文的成熟章节。
+跟进托管过程中或者结束后，看到对团队有用但还不成熟的，就追加到这里。等好几个 PR 都印证了，再提到上面那节去。
 
-### 手工重新实现原生浏览器行为
-
-- Confidence: candidate
-- Skip when: 几乎绝不跳过。当 diff 用纯手工实现替代原生浏览器行为时（原生 sticky 吸顶 → JS 计算绝对定位克隆、原生滚动定位 → 转发 wheel/touch 事件、渲染层叠遮挡 → masks/clip-path），Bugbot 针对此类代码报出的逻辑缺陷向来高度确凿。
-- Do not skip when: 问题涉及事件转发盲区（wheel deltaMode、touch 平移手势、边界滚动链传播、点击容差）、mask/clip 点击测试偏差，或 observer 回调与 React 状态更新时序竞态。默认执行修复。
-- Example signal: “masks do not affect hit-testing（mask 不影响点击命中测试）”、“overlay blocks wheel scroll（浮层遮挡了滚轮滚动）”、“ignores deltaMode（忽略了 deltaMode）”、“runs in the IntersectionObserver callback before React applies state（在 React 应用状态前触发了 IntersectionObserver 回调）”。
-- Source: 某个 sticky 遮挡相关 PR：经历六轮 Bugbot，提出约十八项问题，每一项均证实为真实缺陷并全部修复，无一驳回。
-
-### 契约测试滞后类告警验证成本极低——先跑测试
+### 手工重写了浏览器原生行为
 
 - Confidence: candidate
-- Skip when: 绝不要跳过验证本身；只需执行一条命令。当 PR 包含固化协议规范或文档字句的契约测试（针对 SKILL.md 的正则匹配、文档措辞快照），且 Bugbot 声称“测试与文档不再匹配”（或反之）时，在分类前先在 PR tip 分支上跑一下该测试。红脸报错在实证上直接证实了该意见；绿脸通过则构成了驳回回复的确凿反证。
-- Do not skip when: n/a——这是一项验证捷径，而非驳回模式。注意此处若套用“多轮后倾向驳回”的经验往往会误判：正因为前几轮修复修改了文档措辞，固化文案的测试恰恰最容易在此刻发生滞后。
-- Example signal: 针对某个早期修复 commit 润色了固定段落的 PR，报出“Contract test omits the pre-fix wait（契约测试漏掉了修复前等待）”；在 tip 上实跑测试恰恰挂在指出的那行断言上。
-- Source: 某篇包含八轮 Bugbot 的文档固化 PR；尽管前几轮均已修复并解决，第 7 轮指出的问题依然确凿属实。
+- Skip when: 几乎永远不要驳回。当 diff 把浏览器的原生行为换成了手写等价物（原生 sticky 换成 JS 算位置的克隆、原生滚动定位换成转发 wheel / touch 事件、绘制顺序遮挡换成 mask / clip-path），Bugbot 针对这类代码报的逻辑缺陷一直是真的。
+- Do not skip when: 发现涉及事件转发的缺口（wheel deltaMode、touch 平移、边界处的滚动链、点击容差）、mask / clip 命中测试的偏差，或者这类代码里 observer 与 React 状态更新的时序竞态。默认去修。
+- Example signal: “masks do not affect hit-testing”、“overlay blocks wheel scroll”、“ignores deltaMode”、“runs in the IntersectionObserver callback before React applies state”。
+- Source: 一个 sticky 遮挡相关的 PR：六轮 Bugbot，大概十八条发现，每一条都修了，一条没驳。
 
-### 同一 PR 后续 commit 已修复的陈旧安全审查意见
-
-- Confidence: candidate
-- Skip when: 自动化安全审查（或类似机制）声称缺少某项鉴权/校验调用，而当前 PR tip 分支已清晰包含了该防护 gate（附带测试），通常是在安全审查运行之后由后续的加固 commit 补齐的。
-- Do not skip when: 所述辅助函数针对讨论中的主体是空操作（no-op）、检查代码执行在其实际防护的副作用之后，或缺乏针对该主体的覆盖用例。
-- Example signal: 报出 HIGH 级“missing authorization check（缺少鉴权检查）”，而当前 tip 上在触发副作用前早已调用了确切的防护函数。
-- Source: 某个 webhook 端点 PR，其加固 commit 晚于安全审查的运行时间。
-
-### 强行放宽刻意收窄的错误判断条件会掩盖真实错误
+### 契约测试滞后的说法验证起来很便宜，先跑测试
 
 - Confidence: candidate
-- Skip when: 意见要求将狭窄的错误判定条件（特定的 `errno`、错误码或状态类别）扩大为全包容的兜底匹配，而原本的狭窄定义本身表达了真实的业务区分。典型场景是基于 `ENOENT` 的依赖降级逻辑：“二进制可执行文件未安装”与“命令执行后发生报错退出”完全是两码事。若在任何非零退出码上盲目重试，会导致把合法的业务失败（找不到资源、认证过期、网络断开）误转入降级路径并报告降级错误，彻底掩盖了真正的问题。
-- Do not skip when: 狭窄条件遗漏了同属相同类别的其他情形（另一个代表“二进制不可用”的 errno 如 `EACCES`、另一项传输层故障）、未处理分支会导致数据丢失或遗留残缺状态，或重试本身完全幂等且原始错误依然能正常暴露抛出。
-- Example signal: “only retries when X fails with ENOENT … never tries the fallback even when a working Y exists（仅在 X 报 ENOENT 时重试……即便存在可用的 Y 也从不尝试降级）”，指向的代码中降级逻辑的存在本就是为了应对依赖缺失而非应对操作执行失败。
-- Source: 某个 CLI 重命名 PR，其降级逻辑本就是为了应对缺失可执行文件，而非应对命令执行报错。
+- Skip when: 验证本身永远不要跳过，它只花一条命令。当 PR 带了一个把协议或者文档字句钉死的契约测试（对 SKILL.md 做正则、给文档措辞拍快照），而 Bugbot 说“测试跟文档已经对不上了”（或者反过来），先在 PR tip 上把这个测试跑一遍再分类。跑红就是实证确认，跑绿就是驳回回复里现成的反证。
+- Do not skip when: 不适用，这是一条验证捷径，不是驳回模式。注意这里套用“跑了好几轮就倾向驳回”的经验会打偏：钉住文档措辞的测试会滞后，恰恰是因为前面几轮修复改了那些措辞。
+- Example signal: 一个 PR 前面几轮修复的 commit 改写过被钉住的那段话，Bugbot 报“Contract test omits the pre-fix wait”，在 tip 上跑测试，正好挂在它指出的那行断言上。
+- Source: 一个把文档措辞钉死的 PR，跑了八轮 Bugbot；前面每一轮都修了并解决了，第七轮报的那条依然是真的。
+
+### 安全审查的陈旧发现，同一个 PR 后面已经修好了
+
+- Confidence: candidate
+- Skip when: 自动化安全审查（或者类似机制）说少了某个鉴权或校验调用，而当前 PR tip 明明就有这道关卡（还带测试），通常是审查跑完之后在后续加固 commit 里补上的。
+- Do not skip when: 被点名的辅助函数对讨论中的主体其实是空操作，检查跑在它守护的副作用之后，或者缺了这个主体的覆盖。
+- Example signal: 一条 HIGH 级的“missing authorization check”，而 tip 上在副作用之前已经调了那道防线。
+- Source: 一个 webhook 端点 PR，它的加固 commit 晚于安全审查那一跑。
+
+### 放宽一条刻意收窄的错误条件会盖住真正的错误
+
+- Confidence: candidate
+- Skip when: 意见要求把一条窄的错误条件（某个具体的 `errno`、错误码或者状态类别）放宽成一把抓，而这条窄条件本身就编码了真实的区分。典型形状是一条靠着 `ENOENT` 触发的依赖降级：“二进制没装”跟“命令跑了但失败”是两回事。任何非零退出码都重试，会把一次正常的失败（没找到、凭证过期、网络不通）丢进降级路径，然后报降级那边的错，真正的错就被盖住了。
+- Do not skip when: 窄条件漏掉了同一类别里的另一种情况（另一个“二进制不能用”的 errno，比如 `EACCES`；另一种传输层的失败），没处理到的路径会丢数据或者留下半截状态，或者重试本来就是幂等的、原始错误也照样抛出来。
+- Example signal: “only retries when X fails with ENOENT … never tries the fallback even when a working Y exists”，而它指的代码里，降级本来是为依赖缺失准备的，不是为操作失败准备的。
+- Source: 一个 CLI 重命名的 PR，它的降级本来是为缺失的二进制准备的，不是为命令执行失败准备的。

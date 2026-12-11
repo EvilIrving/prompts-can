@@ -34,6 +34,7 @@
 ## 审查与发布（Review and ship）
 
 - `/interrogate the whole branch, but skeptically. don't change anything yet. no nitpicks unless it's a real bug or regression.`（以挑刺视角全面审查整条分支代码，但先不要改动任何内容。除非是真实 bug 或功能回退，否则不要吹毛求疵。）同步查阅 Dropped 舍弃列表。
+- `/create-formal-verification-skill prove <property> holds in <module>, even when <steps> interleave or retry.`（证明 <property> 在 <module> 中成立，即使 <steps> 交错执行或重试。）该处代码经过合并或重构后：`/maintain-formal-verification-skill`。
 - `/swarm check every package under <dir> against its check script. one worker per package. one report.`（对照校验脚本检查 <dir> 下的每个包。每个包分配一个 worker，最终汇总为一份报告。）
 - `/onacat-mode open the pr. small ordered commits, evidence in the description.`（发起 PR。按顺序组织小 commit，在描述中附带验证证据。）
 - `/onacat-mode babysit this pr. get it green.`（跟进该 PR，使其跑绿通过。）仅查看状态：`/onacat-mode check on pr <number>. anything outstanding?`（检查 PR <number>，是否有未决遗留项？）

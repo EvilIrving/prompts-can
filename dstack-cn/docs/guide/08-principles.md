@@ -1,6 +1,6 @@
 # 借助 principle 指引方向
 
-dstack 以独立 skill 的形式内置了 24 条 principle（设计与工程法则）。`/onacat-mode` 在每个多步骤任务启动时都会查阅其索引，按任务触发条件激活对应法则，并在回复中明确指明所引用的法则名称以及受其影响而改变的具体决策。
+dstack 以独立 skill 的形式内置了 25 条 principle（设计与工程法则）。`/onacat-mode` 在每个多步骤任务启动时都会查阅其索引，按任务触发条件激活对应法则，并在回复中明确指明所引用的法则名称以及受其影响而改变的具体决策。
 
 你不需要显式“调用”某条 principle，而是使用它们的名字来精准引导方向。每个名字都对应一条 Agent 已经完整阅读过的明确规则，因此短短一句话往往比写整整一段指令更能精准纠偏。
 
@@ -66,7 +66,7 @@ separate before serializing shared state. give each attempt its own worktree, no
 
 外加一条元法则：
 
-- [Encode Lessons in Structure（把经验教训固化为结构性约束）](../../skills/principle-encode-lessons-in-structure/SKILL.md)：将重复提醒过两次的建议沉淀为 lint 静态规则、自检断言或自动化脚本。[`/correct`](../../skills/correct/SKILL.md) 能将其推广应用到整个代码仓库，详见 [定制专属扩展](./09-make-it-yours.md#用-correct-修复环境缺陷)。
+- [Encode Lessons in Structure（把经验教训固化为结构性约束）](../../skills/principle-encode-lessons-in-structure/SKILL.md)：将重复提醒过两次的建议沉淀为 lint 静态规则、自检断言或自动化脚本。[`/correct`](../../skills/correct/SKILL.md) 能将其推广应用到整个代码仓库，详见 [定制专属扩展](./09-make-it-yours.md#fix-the-environment-with-correct)。
 
 不必死记硬背这份清单。现在大致浏览一遍，当你在实战中抓到 Agent 出现某种苗头、而这里某个名字正好能制止它时，回过头来直接引用。这就是掌握这套词汇的最佳途径。
 

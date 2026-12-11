@@ -19,11 +19,12 @@ Open a todolist with one entry per phase before launching anything.
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape. Partition into slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
+3. Pick the worker model from the `swarm workers` role line in the settings file **setup-dstack** writes (`~/.agents/dstack-models.md`, with the per-harness paths in that skill). With no settings file, or a line of `inherit-parent` / `auto`, the workers inherit the session model, so leave the model argument out. For a model race, name each arm's model up front. Pick each subagent's reasoning level for the job, per the Subagents section of the **onacat-mode** skill.
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out
 
-Spawn all N workers from one workflow script, in the background, each inheriting the session model. See [`references/harnesses.md`](../onacat-mode/references/harnesses.md) and [`references/local-execution.md`](../onacat-mode/references/local-execution.md).
+Spawn all N workers from one workflow script, in the background, on the worker model from step 3. Give a worker a local environment only when it needs access to something on the user's computer. See [`references/harnesses.md`](../onacat-mode/references/harnesses.md) and [`references/local-execution.md`](../onacat-mode/references/local-execution.md).
 
 When a worker must start from a non-default pushed branch, give it that branch explicitly in its kickoff.
 

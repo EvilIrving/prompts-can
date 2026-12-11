@@ -1,8 +1,8 @@
 {
   "name": "dstack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Rigorous engineering skills for coding agents, harness-agnostic. Fork of pstack.",
+  "description": "Rigorous engineering skills for coding agents, harness-agnostic. Fork of pstack 0.15.48.",
   "keywords": ["pi-package", "agent-skills", "dstack", "onacat-mode", "workflow", "principles", "subagents"],
   "license": "MIT",
   "pi": {

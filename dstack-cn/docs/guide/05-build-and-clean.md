@@ -32,7 +32,7 @@
 
 针对特定指标的持续爬升优化，提供了专门的 [Hillclimb playbook](../../skills/onacat-mode/playbooks/hillclimb.md)。只需给出指标项、预期目标以及最少尝试轮次，它会在固定的度量 harness（脚手架）下逐一尝试假设方案。它会保留有提升的尝试，回滚其余所有无效改动。
 
-两套性能优化 playbook 都会对其度量数值运行 [`/benchmark-checklist`](../../skills/benchmark-checklist/SKILL.md)。Perf issue 会严格核对基线（baseline）及后续产生的每个数字；Hillclimb 则在冻结度量 harness 之前对其进行核实。[验证与交付](./06-verify-and-ship.md#用-benchmark-checklist-核验性能数据) 介绍了何时可手动调用该工具。
+两套性能优化 playbook 都会对其度量数值运行 [`/benchmark-checklist`](../../skills/benchmark-checklist/SKILL.md)。Perf issue 会严格核对基线（baseline）及后续产生的每个数字；Hillclimb 则在冻结度量 harness 之前对其进行核实。[验证与交付](./06-verify-and-ship.md#vet-a-measured-number-with-benchmark-checklist) 介绍了何时可手动调用该工具。
 
 有时你希望在动手修复前先查明根因。对于线上实时现象（如内存泄漏、CPU 空转或界面闪烁），[Runtime forensics playbook](../../skills/onacat-mode/playbooks/runtime-forensics.md) 会对运行中进程打桩注入观测；对于已捕获的性能 profile，[Trace forensics playbook](../../skills/onacat-mode/playbooks/trace-forensics.md) 会解析产物并将热点调用栈帧映射到源码。二者均只输出诊断结论，不直接修改代码：
 
@@ -56,7 +56,7 @@
 
 ## Commit 提交前务必精简代码
 
-[Opening a PR playbook](../../skills/onacat-mode/playbooks/opening-a-pr.md) 会在每次 commit 提交前对 diff 运行 `/deslop`，并对 PR 描述及 commit 说明应用 [`/unslop`](../../skills/unslop/SKILL.md)。`/deslop` 是独立 skill，未内置在 dstack 中。若你的环境中没有该工具，可用通俗语言提出等价要求：移除叙述性冗余注释、未经证实的防御性检查、废弃的兼容分支以及无关的微调。
+[Opening a PR playbook](../../skills/onacat-mode/playbooks/opening-a-pr.md) 会在每次 commit 前对 diff 运行 `/deslop`，并由 onacat-mode 对 PR 描述及 commit 说明应用 [`/unslop`](../../skills/unslop/SKILL.md)。`/deslop` 是独立 skill，未内置在 dstack 中。若你的环境中没有该工具，可用通俗语言提出等价要求：移除叙述性冗余注释、未经证实的防御性检查、废弃的兼容分支以及无关的微调。
 
 对于文字描述，`/unslop` 接受目标对象及任何补充规则：
 

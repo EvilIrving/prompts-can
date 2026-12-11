@@ -14,6 +14,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
+3. Pick the runners from the `arena runners` line of the model configuration (`~/.agents/dstack-models.md`; the per-harness paths are in the **setup-dstack** skill). The line is a list, one runner per entry. With no configuration, or with `inherit-parent` / `auto` as an entry, that seat runs on the session model: where the harness needs a model argument, leave it unset or pass `'inherit'`. If the harness rejects an entry, drop the seat, keep at least two runners, and say so. Spawn more runners when the arena covers multiple design directions, and use the same model N times when the work is generation-bound rather than judgment-sensitive. Pick each subagent's reasoning level for the job, per the Subagents section of the **onacat-mode** skill.
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
 
 ## Phase B: Fan out
@@ -24,6 +25,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
+After all Phase B candidates complete, spawn one read-only judge from the `arena cross-judge pool` line of the model configuration. The judge comes from another model family than the parent's; an `inherit-parent` / `auto` entry runs it on the session model, and if you cannot tell which model the parent ran, say the cross-vendor check did not run. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

@@ -30,10 +30,10 @@ function focusAgent(id: AgentId): void {
 使用字面量判别属性建模变体。每个变体共享相同的字段名，且每个变体的值唯一，从根本上防止不可能的状态组合。
 
 ```ts
-// 错误示例：布尔值加可选字段会导致矛盾状态存在
+// Don't. Boolean + optionals lets contradictory states exist.
 type DiffState = { loading: boolean; diff?: GitDiff; error?: string };
 
-// 正确示例：只有合法状态才能存在
+// Do. Only valid states exist.
 type DiffState =
   | { kind: "loading" }
   | { kind: "ready"; diff: GitDiff }
@@ -51,13 +51,13 @@ type DiffState =
 ```ts
 type NonEmpty<T> = [T, ...T[]];
 
-// 错误示例：T[] 搭配每个调用方都必须重复的长度检查
+// Don't: T[] plus a length check every caller must repeat
 function pickWinner(entries: string[]): string {
   if (entries.length === 0) throw new Error("no entries");
   return entries[Math.floor(Math.random() * entries.length)];
 }
 
-// 正确示例：该类型下空值根本无法构造
+// Do: an empty value of the type can't exist
 function pickWinner(entries: NonEmpty<string>): string {
   return entries[Math.floor(Math.random() * entries.length)];
 }
@@ -78,10 +78,10 @@ type Pairs<T> = [T, T][];
 时间范围，建模为起始时间加持续时长：
 
 ```ts
-// 错误示例：依靠注释维护约束
+// Don't: a comment holds the invariant
 type TimeRange = { start: Date; end: Date }; // start <= end
 
-// 正确示例：负向时间范围根本无法书写；需要时再派生 end
+// Do: a negative range can't be written; derive end when needed
 type TimeRange = { start: Date; durationMs: number };
 ```
 
@@ -92,18 +92,18 @@ type TimeRange = { start: Date; durationMs: number };
 不要无差别地收紧所有类型。当所有操作都能覆盖全集时，保留 `T[]`：
 
 ```ts
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0); // [] 结果为 0，符合预期
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0); // [] is 0, fine
 ```
 
 仅在松散类型迫使调用点出现自欺欺人的断言时，才收紧类型。典型的警示信号包括 `!`、`arr[0] as T` 以及抛出“本不该发生”的异常：
 
 ```ts
-// 错误示例：绕过编译器掩盖部分函数缺陷
+// Don't: partiality smuggled past the compiler
 function newestSession(sessions: Session[]): Session {
   return sessions.at(0)!;
 }
 
-// 正确示例：收紧入参类型，非空断言自然消失
+// Do: strengthen the input; the assertion disappears
 function newestSession(sessions: NonEmpty<Session>): Session {
   return sessions[0];
 }
@@ -116,15 +116,15 @@ function newestSession(sessions: NonEmpty<Session>): Session {
 外部传入的数据始终标注为 `unknown`，使用前必须收窄。
 
 ```ts
-// 错误示例
+// Don't
 function handle(input: any) {
   return input.foo.bar;
 }
 
-// 正确示例
+// Do
 function handle(input: unknown) {
   if (typeof input === "object" && input !== null && "foo" in input) {
-    // 已收窄；编译器可核验属性访问
+    // narrowed; compiler verifies access
   }
 }
 ```
@@ -159,15 +159,15 @@ function parseUser(input: unknown): User {
 ```ts
 import { z } from "zod";
 
-// 错误示例
+// Don't
 const user = data as User;
 
-// 错误示例：脆弱的手写守卫
+// Don't
 function isUser(data: unknown): data is User {
   return typeof data === "object" && data !== null && "id" in data;
 }
 
-// 正确示例
+// Do
 const userSchema = z.object({ id: z.string(), name: z.string() });
 type User = z.infer<typeof userSchema>;
 
@@ -203,8 +203,8 @@ const userSchema: z.ZodType<User> = z.object({ id: z.string(), name: z.string() 
 
 ```ts
 function area(s: Shape): number {
-  if ("radius" in s) return Math.PI * s.radius ** 2; // 收窄为圆形
-  return s.width * s.height; // 收窄为矩形
+  if ("radius" in s) return Math.PI * s.radius ** 2; // narrowed to circle
+  return s.width * s.height; // narrowed to rect
 }
 ```
 
@@ -225,7 +225,7 @@ function isCircle(s: Shape): s is Shape & { kind: "circle" } {
 在 default 分支中，将判别值赋给一个 `never` 类型的局部变量。
 
 ```ts
-// 有返回值的 switch
+// Value-returning switch
 function area(s: Shape): number {
   switch (s.kind) {
     case "circle":
@@ -239,7 +239,7 @@ function area(s: Shape): number {
   }
 }
 
-// 无返回值的 switch
+// Void switch
 function handle(s: Shape): void {
   switch (s.kind) {
     case "circle":
@@ -263,12 +263,12 @@ function handle(s: Shape): void {
 `satisfies` 在校验结构的同时不会宽化字面量类型。
 
 ```ts
-// 错误示例：类型被宽化，丢失字面量类型
+// Don't. Widens, loses literal types.
 const config = { theme: "dark", cols: 3 } as Config;
 
-// 正确示例：完成校验的同时保留字面量类型
+// Do. Validates AND preserves literal types.
 const config = { theme: "dark", cols: 3 } satisfies Config;
-// config.theme 保持字面量 "dark"，而不是 string
+// config.theme is "dark" (literal), not string
 ```
 
 ## Boundary validation（边界校验）
@@ -284,7 +284,7 @@ const config = { theme: "dark", cols: 3 } satisfies Config;
 当 `.proto`、OpenAPI 规范、GraphQL schema 或数据库迁移已经定义了数据结构时，直接基于生成的类型进行派生，不要重复手写。
 
 ```ts
-// 错误示例：重复手写结构，schema 变动时容易脱节
+// Don't. Duplicate shape, drifts when the schema changes.
 type CheckSummary = {
   totalCount: number;
   checks: { name: string; status: string }[];
@@ -293,7 +293,7 @@ function renderChecks(s: CheckSummary) {
   /* ... */
 }
 
-// 正确示例：从生成的 schema 类型中派生
+// Do. Derive from the generated schema type.
 import type { ChecksMessage } from "<generated module>";
 function renderChecks(s: Pick<ChecksMessage, "totalCount" | "checks">) {
   /* ... */
@@ -305,7 +305,7 @@ function renderChecks(s: Pick<ChecksMessage, "totalCount" | "checks">) {
 ## Object args（对象传参）
 
 ```ts
-// 错误示例：调换两个参数仍能编译通过
+// Don't. Swap two args, still compiles.
 openFile(uri, {
   startLineNumber: 10,
   startColumn: 1,
@@ -313,7 +313,7 @@ openFile(uri, {
   endColumn: 1,
 });
 
-// 正确示例：与参数顺序无关，调用意图自解释
+// Do. Order-independent, self-documenting.
 openFile({
   uri,
   selection: {

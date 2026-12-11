@@ -87,6 +87,7 @@ ask /arena for a second opinion on this thread and our approach
 ## 证明测试难以触及的深层性质
 
 ```text
+/create-formal-verification-skill the retry queue. a message must never be delivered twice.
 ```
 
 你能获得在既定作用域内对某一性质的全覆盖验证；若代码已经破坏了该性质，会获得以你业务代码为载体的反例；并沉淀为一个项目专属 skill，供后续 Agent 在该代码发生任何变动时反复运行。
@@ -157,9 +158,11 @@ apply prove it works. show me the real output, not the build log.
 
 [`/ketchup`](../../skills/ketchup/SKILL.md) 用通俗语言陈述自你上次发言以来发生的变化，并清晰列出正在等待你拍板的事项，附带其建议选择、支撑依据与潜在风险。在汇报过程中它不会擅自改动任何代码。
 
+想边看边跟进，可以运行 [`/ketchup-video`](../../skills/ketchup-video/SKILL.md)。它用一段带字幕的幻灯片短视频把发生过的事演一遍，视频下面用文字列出等你拍板的事项。
+
 ## 常见避坑指南
 
-- **在 Prompt 中机械罗列 skill**：“先用 /how 再用 /architect 然后 /arena”会打乱 playbook 内部已经编排好的合理步骤。陈述目标和硬性约束即可；只有在需要覆盖默认配置时才指定特定 skill。
+- **在 Prompt 中机械罗列 skill**：“先用 /architect 再用 /arena 然后 /interrogate”会打乱 playbook 内部已经编排好的合理步骤。陈述目标和硬性约束即可；只有在需要覆盖默认配置时才指定特定 skill。
 - **完成判定标准含糊不清**：“优化一下”无法给循环提供任何检验抓手。提供一个具备非真即假（pass or fail）判定能力的明确命令或检验实体。
 - **过早抛出自己对根因的主观推测**：Agent 会顺着你指定的方向狭隘地搜索。先让它复述问题，随后再分享你的直觉预判。
 - **直接采纳第一版设计**：单次尝试往往会锁死在模型最初想到的局部方案中。要求提供原型或走 `/architect`，基于客观证据做出抉择。

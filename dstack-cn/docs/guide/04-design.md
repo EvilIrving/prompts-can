@@ -12,15 +12,9 @@
 /architect design the import pipeline before writing any code. i care most about how callers use it.
 ```
 
-[`/architect`](../../skills/architect/SKILL.md) 会先建立事实锚点：先通过 `/how` 梳理设计所触及的代码逻辑；涉及所有权转移或分层调整时，调用 `/why` 溯源背景。随后它拉起 `/arena` 生成相互竞争的设计草案，每份草案均优先从调用者的实际用法切入，接着列出类型定义、签名说明及模块架构图。
+[`/architect`](../../skills/architect/SKILL.md) 会先沿着改动触及的每个系统走一遍代码。然后画出两种不同的方案，每种都带类型、签名和模块边界，再从中选出那个每份状态只有一个归属、每件事只有一种做法、调用方要知道得最少的方案。设计规模大或争议大时，它不自己画，改成跑 `/arena`。想在写任何代码之前先看设计，就在 Prompt 里说明。
 
-默认情况下，它会在合成最佳方案后直接进入实现。若希望在编码前先审阅设计，明确声明检查点：
-
-```text
-/architect with checkpoint. stop and show me before implementing.
-```
-
-一旦开始写代码，前期设计并非不可推翻。如果在编码实现时发现多处无关逻辑都在采用同一套绕弯方案，或者类型定义只有靠 `any` 和强制转换才能通过编译，`/architect` 会将其视为设计存在根本缺陷的铁证。它会果断推翻设计草案重新构思，而不是到处缝缝补补。
+一旦开始写代码，前期设计并非不可推翻。同一套绕弯方案反复出现时，`/architect` 会重新设计，而不是到处缝缝补补。
 
 ## 用 `/arena` 发起多路方案竞逐
 
@@ -28,20 +22,20 @@
 /arena take my prompt to the arena verbatim. i want to compare their proposals with yours.
 ```
 
-[`/arena`](../../skills/arena/SKILL.md) 是底层的通用工具。N 个 subagent 针对同一个设计或代码需求并行尝试，各自在专属的 worktree（工作树）或目录中编写。由来自不同模型家族的只读评审员依据评分准则打分。如果当前环境无法运行跨家族模型，协调员会跳过评审员并自行选定基线。协调员会完整通读每个候选方案，挑出基线方案，吸收落选方案中的最佳亮点进行移植融合，并验证最终结果。
+[`/arena`](../../skills/arena/SKILL.md) 是底层的通用工具。N 个 subagent 针对同一个设计或代码需求并行尝试，各自在专属的 worktree（工作树）或目录中编写。由来自不同厂商的只读评审员依据评分准则打分。如果当前环境无法运行另一家厂商的模型，协调员会跳过评审员并自行选定基线。协调员会完整通读每个候选方案，挑出基线方案，吸收落选方案中的最佳亮点进行移植融合，并验证最终结果。
 
 ```mermaid
 flowchart LR
-    A[单个任务] --> B[配置好的评审组]
-    B --> C[候选方案 1]
-    B --> D[候选方案 2]
-    B --> E[候选方案 N]
-    C --> F[交叉评审]
+    A[One task] --> B[Configured panel]
+    B --> C[Candidate 1]
+    B --> D[Candidate 2]
+    B --> E[Candidate N]
+    C --> F[Cross-judge]
     D --> F
     E --> F
-    F --> G[选定基线方案]
-    G --> H[移植融合亮点]
-    H --> I[验证效果]
+    F --> G[Pick a base]
+    G --> H[Graft the best parts]
+    H --> I[Verify]
 ```
 
 当你的 harness 允许为各子任务指定不同模型时，将评审组成员分散到不同模型家族以获得真正的交叉检验；若无法指定，专家组仍能提供相互独立的思考上下文。面对重大决策时可要求生成更多候选方案，普通决策则可适当减少：
@@ -106,7 +100,7 @@ dstack 刻意没有设计所谓的通用“规划 skill”。当你确实需要�
 /onacat-mode turn this design into a plan. small verifiable PRs, each with its own verification steps.
 ```
 
-[Multi-phase plan playbook](../../skills/onacat-mode/playbooks/multi-phase-plan.md) 会通过原型验证彻底解决所有遗留的开放性疑问，随后为每个 PR 撰写独立章节，每章均以证明变更切实生效的验证步骤结尾。仅有单元测试通过绝不能算作有效证明。这份方案规划就是最终交付物。该 playbook 自身并不负责具体编码实现，但会指明后续由哪个执行 playbook 接手。
+[Multi-phase plan playbook](../../skills/onacat-mode/playbooks/multi-phase-plan.md) 会通过原型验证彻底解决所有遗留的开放性疑问，随后为每个 PR 撰写独立章节，每章均以证明变更切实生效的验证步骤结尾。仅有单元测试通过绝不能算作有效证明。这份方案规划就是最终交付物。该 playbook 只交付方案，不负责具体编码实现，只有你说开始才进入执行。
 
 对于代码重构迁移，在 Prompt 中确立基准底线：
 
@@ -121,7 +115,7 @@ dstack 刻意没有设计所谓的通用“规划 skill”。当你确实需要�
 你可能会疑惑，是否每一次代码修改都需要大动干戈？当然不是。绝大多数修改完全用不上这些。这里有一份评估梯子：
 
 - 对于改动较小、但心里没底的代码，单独调用 `/interrogate` 进行挑刺审查即可。
-- 跨越函数边界或调整归属职责的改动，使用 `/architect`（其内部会自动调度 `/arena`）。
+- 跨越函数边界或调整归属职责的改动，使用 `/architect`（设计规模大或争议大时，它内部会自动调度 `/arena`）。
 - 独立的单点决策，如命名、数据格式或算法选型，且多路独立探索会有帮助的，直接使用 `/arena`。
 - 覆盖率矩阵、并行检查集合、或声明了明确分支的竞速场景，使用 `/swarm`。
 - 能够通过简单运行写几行代码就能验证的疑问（如界面布局、耗时评估、实现路径等），用原型验证，不要无休止空谈。

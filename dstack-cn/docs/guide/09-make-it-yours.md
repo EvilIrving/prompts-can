@@ -28,7 +28,7 @@ onacat-mode 代表的是个人的工作风格。但其底层的 playbook、任�
 /reflect that took way too long. capture what we learned so the next run doesn't repeat it.
 ```
 
-[`/reflect`](../../skills/reflect/SKILL.md) 会把交互记录分发给三个并行的审查员，随后由综合员将各项改进建议归入 `Accepted（采纳）`、`Rejected（拒绝）` 和 `Backlog（待办）`，并在修改任何 skill 前等待你的最终批准。只有在某项提议能切实改变未来决策时才批准它。单次异常的糟糕会话只是偶发孤例，不足以直接上升为通用法则。
+[`/reflect`](../../skills/reflect/SKILL.md) 会读一遍交互记录，只留下能改变未来 Agent 做法的教训，再把各项改进建议归入 `Accepted（采纳）`、`Rejected（拒绝）` 和 `Backlog（待办）`。修改任何 skill 之前，它会等你批准。只有在某项提议能切实改变未来决策时才批准它。单次异常的糟糕会话只是偶发孤例，不足以直接上升为通用法则。
 
 ## 用 `/correct` 修复环境缺陷
 
@@ -47,7 +47,7 @@ onacat-mode 代表的是个人的工作风格。但其底层的 playbook、任�
 
 它会检索近期的 commit、revert 回滚记录、评审意见以及解释临时绕弯方案的代码注释，将各类错误归纳为具体类别。当一类错误出现两次及以上时即被建档。它会针对最频繁的错误类别逐一生成原子 commit 进行修复，尽可能选择最高防御层级，并证明新增的检查项切实能在历史犯错代码上红灯报错。它还在 Agent 指引文件中维护一张对照表，将每条规则与其背后的强制执行手段严格配对，让没有任何强制工具支撑的空头规则暴露无遗。最终回复会列出每个错误类别及其佐证、所选取的防御层级，并解释为何更高层级在此处不适用。
 
-在不带任何参数运行时，它会自动从历史记录中发掘错误类别。`/reflect` 与 `/correct` 各司其职：`/reflect` 专注于从单次会话中提炼改进 skill；`/correct` 则改造代码仓库本身以杜绝特定类别的错误再次发生。当需要确立新的系统边界时，将其与 `/architect` 配合使用。[并行推进多个项目](./07-overnight.md#并行推进多个项目) 提供了一条可在整个仓库范围内同时运用两者的完整 Prompt。
+在不带任何参数运行时，它会自动从历史记录中发掘错误类别。`/reflect` 与 `/correct` 各司其职：`/reflect` 专注于从单次会话中提炼改进 skill；`/correct` 则改造代码仓库本身以杜绝特定类别的错误再次发生。当需要确立新的系统边界时，将其与 `/architect` 配合使用。[并行推进多个项目](./07-overnight.md#run-many-projects-in-parallel) 提供了一条可在整个仓库范围内同时运用两者的完整 Prompt。
 
 ## 编写聚焦的专用 skill
 
@@ -59,7 +59,7 @@ onacat-mode 代表的是个人的工作风格。但其底层的 playbook、任�
 
 编写新 skill 会自动匹配 [Authoring or modifying a skill playbook](../../skills/onacat-mode/playbooks/authoring-a-skill.md)。这是 dstack 自带的标准编撰流程，它会校验 frontmatter 元数据和超链接，并通过 Opening a PR playbook 发起交付。面向 Agent 消费的指导文档有着比面向人类文档更高的严苛标准，因为一句表达含糊的话很可能会被未来的某个 Agent 当作错误圣旨执行。让 playbook 来把关这一标准，切勿徒手直接盲写 `SKILL.md`。
 
-如果该 skill 的职责是驱动你的应用并实测业务行为，那它属于自动化验证 skill，应换用 [`/create-verification-skill`](../../skills/create-verification-skill/SKILL.md) 与 [`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md)。
+有两种特例各自有专用的生成器。如果一个 skill 必须驱动你的应用并实测业务行为，那它属于自动化验证 skill，应换用 [`/create-verification-skill`](../../skills/create-verification-skill/SKILL.md) 与 [`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md)。如果一个 skill 用模型检查器、证明或其他验证器检查你代码里的一条性质，那它属于形式化验证 skill，应换用 [`/create-formal-verification-skill`](../../skills/create-formal-verification-skill/SKILL.md) 与 [`/maintain-formal-verification-skill`](../../skills/maintain-formal-verification-skill/SKILL.md)。两类都见 [验证与交付](./06-verify-and-ship.md#prove-a-property-with-a-formal-verification-skill)。
 
 ## 用 `/technical-writing` 按工业标准打磨文档
 

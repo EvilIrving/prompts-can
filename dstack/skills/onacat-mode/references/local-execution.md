@@ -63,7 +63,7 @@ Use `bg_wait` and `subagent({ action: "status" })` for live runs, and `status` w
 
 Every workflow auto-creates a mission under `~/.pi/agent/missions/projects/<project-hash>/`, with run ids, statuses, artifact paths, and receipts. A workflow can persist values with `state.get` and `state.set` (256 KiB per mission state file). Child output and handoffs land under the session's `subagent-artifacts/`.
 
-`bun scripts/orch/orch.ts` runs here (bun 1.3.14) and remains the program store for orchestrate.
+A program that spans days lives in the mission store described above, not in a separate orchestrate script.
 
 ## Cost and liveness
 

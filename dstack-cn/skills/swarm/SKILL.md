@@ -19,11 +19,12 @@ license: MIT
 
 1. 明确完成判定断言，以及 swarm 最终必须返回的产物或报告。
 2. 选定并发形式。拆分为切片矩阵、针对完全相同任务派发 N 个 worker 展开竞速，或两者结合。对于竞速或混合形式，在启动前先声明评判规则：`first pass`（首个通过者胜）、`rank all`（全量排名）或 `best-of`（选出最优）。
+3. 从 **setup-dstack** 写的那份设置文件里 `swarm workers` 那一行选 worker 模型（`~/.agents/dstack-models.md`，各家路径见那个 skill）。没有设置文件，或者那一行是 `inherit-parent` / `auto`，worker 就继承会话模型，模型参数干脆不传。模型竞速的话，先把每一组的模型定下来。按 **onacat-mode** skill 的 Subagents 章节给每个子代理定推理档位。
 4. 涉及文件写入时，为每个 worker 分配专属的可写输出路径。当 worker 负责验证或测量具体 commit 时，每份任务说明均需指明确切的 commit SHA。性能测量任务还需指明测量方法（采样次数、单次样本定义、执行顺序），worker 需在结果中如实记录这两项数据。
 
 ## Phase B: 并行散播（Fan out）
 
-在单一工作流脚本中后台异步拉起全部 N 个 worker，各自默认继承当前会话模型。参见 [`references/harnesses.md`](../onacat-mode/references/harnesses.md) 与 [`references/local-execution.md`](../onacat-mode/references/local-execution.md)。
+在单一工作流脚本里后台拉起全部 N 个 worker，跑在步骤 3 定的 worker 模型上。只有当 worker 需要用到用户电脑上的东西时，才给它本地环境。参见 [`references/harnesses.md`](../onacat-mode/references/harnesses.md) 与 [`references/local-execution.md`](../onacat-mode/references/local-execution.md)。
 
 当 worker 必须基于特定的非默认已推送分支起步时，在其启动说明中显式指定该分支。
 
