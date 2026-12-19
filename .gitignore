@@ -53,3 +53,15 @@ out/
 # 本地系统 prompt 归档（不提交）
 system-prompts/catalogs/
 system-prompts/pi/
+
+# 本机 Agent 工具状态与工作记录（不进版本库）
+.agents/
+.claude/
+.codex/
+.cursor/
+.pi/
+.grok/
+.opencode/
+.impeccable/
+.windsurf/
+decisions.tsv
